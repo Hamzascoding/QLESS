@@ -1,0 +1,246 @@
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart';
+
+import '../core/app_colors.dart';
+import '../core/widgets/q_button.dart';
+import '../core/widgets/q_card.dart';
+import '../core/widgets/wait_badge.dart';
+import '../models/establishment.dart';
+import '../services/establishment_repository.dart';
+import '../services/seed_service.dart';
+import 'establishment_screen.dart';
+import '../models/ticket.dart';
+import '../services/ticket_repository.dart';
+import 'my_ticket_screen.dart';
+
+/// Accueil du citoyen : recherche, filtres et liste des établissements.
+class HomeScreen extends StatefulWidget {
+  const HomeScreen({super.key});
+
+  @override
+  State<HomeScreen> createState() => _HomeScreenState();
+}
+
+class _HomeScreenState extends State<HomeScreen> {
+  static const _categories = ['Tous', 'Mairie', 'Poste', 'Santé'];
+
+  final _repo = EstablishmentRepository();
+  late final Stream<List<Establishment>> _stream = _repo.establishments();
+  late final Stream<List<Ticket>> _tickets = TicketRepository().myTickets();
+
+  String _query = '';
+  String _category = 'Tous';
+  bool _seeding = false;
+
+  Future<void> _seed() async {
+    setState(() => _seeding = true);
+    try {
+      await SeedService().seedDemo();
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Erreur : $e')));
+      }
+    } finally {
+      if (mounted) setState(() => _seeding = false);
+    }
+  }
+
+  List<Establishment> _filter(List<Establishment> all) {
+    final q = _query.trim().toLowerCase();
+    return all.where((e) {
+      final okCategory = _category == 'Tous' || e.categorie == _category;
+      final okQuery = q.isEmpty || e.nom.toLowerCase().contains(q) || e.categorie.toLowerCase().contains(q);
+      return okCategory && okQuery;
+    }).toList();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final fullName = FirebaseAuth.instance.currentUser?.displayName ?? '';
+    final firstName = fullName.trim().isEmpty ? 'citoyen' : fullName.trim().split(' ').first;
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text('Bonjour, $firstName',
+              style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w800, color: AppColors.ink)),
+          const SizedBox(height: 14),
+                    StreamBuilder<List<Ticket>>(
+            stream: _tickets,
+            builder: (context, snapshot) {
+              final actifs = (snapshot.data ?? []).where((t) => t.actif).toList();
+              if (actifs.isEmpty) return const SizedBox.shrink();
+              final t = actifs.first;
+              return Padding(
+                padding: const EdgeInsets.only(bottom: 12),
+                child: Material(
+                  color: AppColors.accent,
+                  borderRadius: BorderRadius.circular(12),
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(12),
+                    onTap: () => Navigator.of(context).push(
+                      MaterialPageRoute(builder: (_) => MyTicketScreen(ticketId: t.id)),
+                    ),
+                    child: Padding(
+                      padding: const EdgeInsets.all(14),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              'Ticket ${t.label} · ${t.serviceNom}',
+                              style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700),
+                            ),
+                          ),
+                          const Icon(Icons.chevron_right, color: Colors.white),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              );
+            },
+          ),
+          TextField(
+            onChanged: (v) => setState(() => _query = v),
+            decoration: const InputDecoration(
+              hintText: 'Rechercher un établissement',
+              prefixIcon: Icon(Icons.search),
+            ),
+          ),
+          const SizedBox(height: 12),
+          SizedBox(
+            height: 38,
+            child: ListView.separated(
+              scrollDirection: Axis.horizontal,
+              itemCount: _categories.length,
+              separatorBuilder: (_, _) => const SizedBox(width: 8),
+              itemBuilder: (_, i) {
+                final c = _categories[i];
+                return ChoiceChip(
+                  label: Text(c),
+                  selected: _category == c,
+                  onSelected: (_) => setState(() => _category = c),
+                  selectedColor: AppColors.primary,
+                  labelStyle: TextStyle(
+                    color: _category == c ? Colors.white : AppColors.ink,
+                    fontWeight: FontWeight.w600,
+                  ),
+                  showCheckmark: false,
+                  backgroundColor: Colors.white,
+                  side: const BorderSide(color: AppColors.border),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(999)),
+                );
+              },
+            ),
+          ),
+          const SizedBox(height: 12),
+          Expanded(
+            child: StreamBuilder<List<Establishment>>(
+              stream: _stream,
+              builder: (context, snapshot) {
+                if (snapshot.hasError) {
+                  return const Center(
+                    child: Text('Impossible de charger les établissements.',
+                        style: TextStyle(color: AppColors.danger)),
+                  );
+                }
+                if (!snapshot.hasData) {
+                  return const Center(child: CircularProgressIndicator());
+                }
+                final all = snapshot.data!;
+                if (all.isEmpty) return _empty();
+                final list = _filter(all);
+                if (list.isEmpty) {
+                  return const Center(
+                    child: Text('Aucun établissement trouvé.', style: TextStyle(color: AppColors.muted)),
+                  );
+                }
+                return ListView.separated(
+                  padding: const EdgeInsets.only(bottom: 16),
+                  itemCount: list.length,
+                  separatorBuilder: (_, _) => const SizedBox(height: 10),
+                  itemBuilder: (_, i) => _EstablishmentCard(
+                    establishment: list[i],
+                    onTap: () => Navigator.of(context).push(
+                      MaterialPageRoute(builder: (_) => EstablishmentScreen(establishment: list[i])),
+                    ),
+                  ),
+                );
+              },
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _empty() {
+    return Center(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const Icon(Icons.apartment_outlined, size: 48, color: AppColors.muted),
+          const SizedBox(height: 8),
+          const Text('Aucun établissement pour le moment.', style: TextStyle(color: AppColors.muted)),
+          if (kDebugMode) ...[
+            const SizedBox(height: 16),
+            SizedBox(
+              width: 260,
+              child: QButton(
+                label: 'Ajouter des données de démonstration',
+                loading: _seeding,
+                onPressed: _seed,
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _EstablishmentCard extends StatefulWidget {
+  const _EstablishmentCard({required this.establishment, required this.onTap});
+
+  final Establishment establishment;
+  final VoidCallback onTap;
+
+  @override
+  State<_EstablishmentCard> createState() => _EstablishmentCardState();
+}
+
+class _EstablishmentCardState extends State<_EstablishmentCard> {
+  late final Stream<int> _wait = EstablishmentRepository().waitMinutes(widget.establishment.id);
+
+  @override
+  Widget build(BuildContext context) {
+    final e = widget.establishment;
+    return QCard(
+      onTap: widget.onTap,
+      child: Row(
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(e.nom, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
+                const SizedBox(height: 2),
+                Text(
+                  '${e.ouvert ? 'Ouvert' : 'Fermé'} · ${e.categorie}',
+                  style: const TextStyle(color: AppColors.muted, fontSize: 12),
+                ),
+              ],
+            ),
+          ),
+          StreamBuilder<int>(
+            stream: _wait,
+            builder: (_, s) => s.hasData ? WaitBadge(minutes: s.data!) : const SizedBox.shrink(),
+          ),
+        ],
+      ),
+    );
+  }
+}

@@ -1,0 +1,112 @@
+import 'package:flutter/material.dart';
+
+import '../core/app_colors.dart';
+import '../core/widgets/q_button.dart';
+import '../models/establishment.dart';
+import '../models/ticket.dart';
+import '../services/ticket_repository.dart';
+
+/// Feuille de confirmation : attente estimée, personnes devant soi, puis création du ticket.
+/// Se ferme en renvoyant le ticket créé, ou null si le citoyen annule.
+class ConfirmTicketSheet extends StatefulWidget {
+  const ConfirmTicketSheet({super.key, required this.establishment, required this.service});
+
+  final Establishment establishment;
+  final ServiceStatus service;
+
+  @override
+  State<ConfirmTicketSheet> createState() => _ConfirmTicketSheetState();
+}
+
+class _ConfirmTicketSheetState extends State<ConfirmTicketSheet> {
+  bool _loading = false;
+  String? _error;
+
+  Future<void> _confirm() async {
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
+    try {
+      final ticket = await TicketRepository().createTicket(
+        establishment: widget.establishment,
+        service: widget.service,
+      );
+      if (mounted) Navigator.of(context).pop<Ticket>(ticket);
+    } on TicketException catch (e) {
+      if (mounted) setState(() => _error = e.message);
+    } catch (_) {
+      if (mounted) setState(() => _error = 'Impossible de créer le ticket. Réessayez.');
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = widget.service;
+    return Padding(
+      padding: EdgeInsets.fromLTRB(20, 4, 20, 20 + MediaQuery.of(context).viewInsets.bottom),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text('Confirmer votre ticket',
+              style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800, color: AppColors.ink)),
+          const SizedBox(height: 2),
+          Text('${widget.establishment.nom} · ${s.nom}',
+              style: const TextStyle(color: AppColors.muted)),
+          const SizedBox(height: 16),
+          _InfoRow(title: 'Attente estimée', subtitle: 'Selon la file actuelle', value: '~${s.attente} min'),
+          const SizedBox(height: 10),
+          _InfoRow(title: 'Devant vous', subtitle: 'Personnes en attente', value: '${s.enFile}'),
+          if (_error != null) ...[
+            const SizedBox(height: 12),
+            Text(_error!, style: const TextStyle(color: AppColors.danger, fontWeight: FontWeight.w600)),
+          ],
+          const SizedBox(height: 18),
+          QButton(label: 'Confirmer le ticket', loading: _loading, onPressed: _confirm),
+          const SizedBox(height: 10),
+          QButton(
+            label: 'Annuler',
+            style: QButtonStyle.outline,
+            onPressed: _loading ? null : () => Navigator.of(context).pop(),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _InfoRow extends StatelessWidget {
+  const _InfoRow({required this.title, required this.subtitle, required this.value});
+
+  final String title;
+  final String subtitle;
+  final String value;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: AppColors.border),
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(title, style: const TextStyle(fontWeight: FontWeight.w700)),
+                Text(subtitle, style: const TextStyle(color: AppColors.muted, fontSize: 12)),
+              ],
+            ),
+          ),
+          Text(value, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: AppColors.ink)),
+        ],
+      ),
+    );
+  }
+}

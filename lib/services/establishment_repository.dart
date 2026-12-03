@@ -1,0 +1,51 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
+
+import '../models/establishment.dart';
+
+/// Lecture des établissements, des services et de l'état des files.
+class EstablishmentRepository {
+  final _db = FirebaseFirestore.instance;
+
+  /// Liste des établissements, mise à jour en direct.
+  Stream<List<Establishment>> establishments() {
+    return _db
+        .collection('establishments')
+        .orderBy('nom')
+        .snapshots()
+        .map((s) => s.docs.map(Establishment.fromDoc).toList());
+  }
+
+  /// Services d'un établissement avec l'état de leur file, en temps réel.
+  /// Les services sont lus une fois, puis l'état des files est écouté en direct.
+  Stream<List<ServiceStatus>> serviceStatuses(String establishmentId) async* {
+    final base = _db.collection('establishments').doc(establishmentId);
+    final services = (await base.collection('services').get())
+        .docs
+        .where((d) => d.data()['actif'] != false)
+        .toList();
+
+    await for (final queues in base.collection('queues').snapshots()) {
+      final byId = {for (final q in queues.docs) q.id: q.data()};
+      yield services.map((s) {
+        final data = s.data();
+        final q = byId[s.id] ?? {};
+        return ServiceStatus(
+          id: s.id,
+          nom: (data['nom'] ?? '') as String,
+          tempsMoyen: (data['tempsMoyen'] as num?)?.toInt() ?? 5,
+          ticketEnCours: (q['ticketEnCours'] as num?)?.toInt() ?? 0,
+          dernierNumero: (q['dernierNumero'] as num?)?.toInt() ?? 0,
+        );
+      }).toList();
+    }
+  }
+
+  /// Attente moyenne d'un établissement (en minutes), pour la pastille de l'accueil.
+  Stream<int> waitMinutes(String establishmentId) {
+    return serviceStatuses(establishmentId).map((list) {
+      if (list.isEmpty) return 0;
+      final total = list.fold<int>(0, (sum, s) => sum + s.attente);
+      return (total / list.length).round();
+    });
+  }
+}
