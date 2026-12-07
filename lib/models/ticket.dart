@@ -4,11 +4,13 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 class TicketStatus {
   static const enAttente = 'en_attente';
   static const appele = 'appele';
+  static const enService = 'en_service';
   static const termine = 'termine';
   static const annule = 'annule';
+  static const absent = 'absent';
 
   /// Statuts d'un ticket encore actif.
-  static const actifs = [enAttente, appele];
+  static const actifs = [enAttente, appele, enService];
 }
 
 class Ticket {
@@ -24,6 +26,8 @@ class Ticket {
     required this.statut,
     this.positionInitiale = 0,
     this.heureCreation,
+    this.guichetId,
+    this.guichetNom,
   });
 
   final String id;
@@ -37,6 +41,8 @@ class Ticket {
   final String statut;
   final int positionInitiale; // position au moment de la prise du ticket
   final DateTime? heureCreation;
+  final String? guichetId; // guichet qui a appelé le ticket
+  final String? guichetNom; // par exemple « Guichet 3 »
 
   /// Numéro affiché au citoyen, par exemple « E-043 ».
   String get label => '$prefixe-${numero.toString().padLeft(3, '0')}';
@@ -57,6 +63,8 @@ class Ticket {
       statut: (m['statut'] ?? TicketStatus.enAttente) as String,
       positionInitiale: (m['positionInitiale'] as num?)?.toInt() ?? 0,
       heureCreation: (m['heureCreation'] as Timestamp?)?.toDate(),
+      guichetId: m['guichetId'] as String?,
+      guichetNom: m['guichetNom'] as String?,
     );
   }
 }

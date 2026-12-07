@@ -19,10 +19,17 @@ class EstablishmentRepository {
   /// Les services sont lus une fois, puis l'état des files est écouté en direct.
   Stream<List<ServiceStatus>> serviceStatuses(String establishmentId) async* {
     final base = _db.collection('establishments').doc(establishmentId);
-    final services = (await base.collection('services').get())
-        .docs
-        .where((d) => d.data()['actif'] != false)
-        .toList();
+    final all = (await base.collection('services').get()).docs;
+    // Préfixes calculés sur TOUS les services (actifs ou non) : ils ne changent pas
+    // quand un service est désactivé.
+    final prefixes = ServiceStatus.prefixes(
+      {for (final d in all) d.id: (d.data()['nom'] ?? '') as String},
+      {
+        for (final d in all)
+          if (d.data()['prefixe'] is String) d.id: d.data()['prefixe'] as String,
+      },
+    );
+    final services = all.where((d) => d.data()['actif'] != false).toList();
 
     await for (final queues in base.collection('queues').snapshots()) {
       final byId = {for (final q in queues.docs) q.id: q.data()};
@@ -35,17 +42,11 @@ class EstablishmentRepository {
           tempsMoyen: (data['tempsMoyen'] as num?)?.toInt() ?? 5,
           ticketEnCours: (q['ticketEnCours'] as num?)?.toInt() ?? 0,
           dernierNumero: (q['dernierNumero'] as num?)?.toInt() ?? 0,
+          prefixe: prefixes[s.id] ?? 'T',
+          enFile: (q['attente'] as List?)?.length ?? 0,
+          ouverte: q['etat'] != 'fermee',
         );
       }).toList();
     }
-  }
-
-  /// Attente moyenne d'un établissement (en minutes), pour la pastille de l'accueil.
-  Stream<int> waitMinutes(String establishmentId) {
-    return serviceStatuses(establishmentId).map((list) {
-      if (list.isEmpty) return 0;
-      final total = list.fold<int>(0, (sum, s) => sum + s.attente);
-      return (total / list.length).round();
-    });
   }
 }

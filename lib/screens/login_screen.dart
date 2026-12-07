@@ -2,6 +2,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 
 import '../core/app_colors.dart';
+import '../core/l10n.dart';
 import '../core/widgets/q_button.dart';
 import '../services/auth_service.dart';
 
@@ -32,17 +33,18 @@ class _LoginScreenState extends State<LoginScreen> {
   }
 
   Future<void> _submit() async {
+    final t = AppText.of(context);
     final email = _email.text.trim();
     if (_register && _name.text.trim().length < 2) {
-      setState(() => _error = 'Indiquez votre nom.');
+      setState(() => _error = t.errName);
       return;
     }
     if (!email.contains('@')) {
-      setState(() => _error = 'Adresse e-mail invalide.');
+      setState(() => _error = t.errEmail);
       return;
     }
     if (_password.text.length < 6) {
-      setState(() => _error = 'Mot de passe trop court (6 caractères minimum).');
+      setState(() => _error = t.errPasswordShort);
       return;
     }
 
@@ -58,9 +60,9 @@ class _LoginScreenState extends State<LoginScreen> {
       }
       // Rien d'autre à faire : AuthGate détecte la connexion et change d'écran.
     } on FirebaseAuthException catch (e) {
-      if (mounted) setState(() => _error = AuthService.message(e.code));
+      if (mounted) setState(() => _error = t.authMessage(e.code));
     } catch (_) {
-      if (mounted) setState(() => _error = 'Une erreur est survenue. Réessayez.');
+      if (mounted) setState(() => _error = t.errGeneric);
     } finally {
       if (mounted) setState(() => _loading = false);
     }
@@ -75,6 +77,8 @@ class _LoginScreenState extends State<LoginScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final t = AppText.of(context);
+    final arabe = AppSettings.locale.value.languageCode == 'ar';
     return Scaffold(
       body: SafeArea(
         child: SingleChildScrollView(
@@ -82,6 +86,14 @@ class _LoginScreenState extends State<LoginScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
+              Align(
+                alignment: AlignmentDirectional.centerEnd,
+                child: TextButton(
+                  // Choix de la langue avant la connexion (ensuite : onglet Profil).
+                  onPressed: () => AppSettings.locale.value = Locale(arabe ? 'fr' : 'ar'),
+                  child: Text(arabe ? 'Français' : 'العربية'),
+                ),
+              ),
               Container(
                 height: 52,
                 width: 52,
@@ -92,18 +104,18 @@ class _LoginScreenState extends State<LoginScreen> {
                 child: const Icon(Icons.confirmation_number_outlined, color: Colors.white),
               ),
               const SizedBox(height: 20),
-              const Text(
-                'Bienvenue sur QLESS',
-                style: TextStyle(fontSize: 26, fontWeight: FontWeight.w800, color: AppColors.ink),
+              Text(
+                t.welcome,
+                style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w800, color: AppColors.ink),
               ),
               const SizedBox(height: 4),
               Text(
-                _register ? 'Créez votre compte citoyen.' : 'Prenez votre ticket sans vous déplacer.',
+                _register ? t.registerSubtitle : t.loginSubtitle,
                 style: const TextStyle(color: AppColors.muted),
               ),
               const SizedBox(height: 28),
               if (_register) ...[
-                const _Label('Nom'),
+                _Label(t.nameLabel),
                 TextField(
                   controller: _name,
                   textCapitalization: TextCapitalization.words,
@@ -111,14 +123,14 @@ class _LoginScreenState extends State<LoginScreen> {
                 ),
                 const SizedBox(height: 16),
               ],
-              const _Label('E-mail'),
+              _Label(t.emailLabel),
               TextField(
                 controller: _email,
                 keyboardType: TextInputType.emailAddress,
                 autofillHints: const [AutofillHints.email],
               ),
               const SizedBox(height: 16),
-              const _Label('Mot de passe'),
+              _Label(t.passwordLabel),
               TextField(
                 controller: _password,
                 obscureText: true,
@@ -127,7 +139,7 @@ class _LoginScreenState extends State<LoginScreen> {
               ),
               const SizedBox(height: 22),
               QButton(
-                label: _register ? 'Créer mon compte' : 'Se connecter',
+                label: _register ? t.createAccount : t.signIn,
                 loading: _loading,
                 onPressed: _submit,
               ),
@@ -136,7 +148,7 @@ class _LoginScreenState extends State<LoginScreen> {
                 child: TextButton(
                   onPressed: _loading ? null : _toggleMode,
                   child: Text(
-                    _register ? 'Déjà un compte ? Se connecter' : 'Pas de compte ? Créer un compte',
+                    _register ? t.haveAccount : t.noAccount,
                     style: const TextStyle(color: AppColors.primary, fontWeight: FontWeight.w600),
                   ),
                 ),

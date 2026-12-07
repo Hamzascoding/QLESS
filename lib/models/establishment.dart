@@ -41,17 +41,78 @@ class ServiceStatus {
     required this.tempsMoyen,
     required this.ticketEnCours,
     required this.dernierNumero,
+    this.prefixe = 'T',
+    this.enFile = 0,
+    this.ouverte = true,
   });
 
   final String id;
   final String nom;
   final int tempsMoyen; // minutes par personne
-  final int ticketEnCours; // numéro en cours de traitement
+  final int ticketEnCours; // dernier numéro appelé
   final int dernierNumero; // dernier numéro distribué
 
-  /// Personnes en attente.
-  int get enFile => max(0, dernierNumero - ticketEnCours);
+  /// Lettre(s) des tickets de ce service, unique dans l'établissement : « E » → E-001.
+  final String prefixe;
 
-  /// Attente estimée en minutes.
-  int get attente => enFile * tempsMoyen;
+  /// Personnes réellement en attente (tickets « en_attente » de la file).
+  final int enFile;
+
+  /// La file accepte de nouveaux tickets.
+  final bool ouverte;
+
+  /// Attente estimée en minutes pour un nouveau ticket.
+  int get attente => estimerAttente(enFile, tempsMoyen);
+
+  /// Règle unique d'estimation : personnes devant soi × temps moyen.
+  static int estimerAttente(int devant, int tempsMoyen) => max(0, devant) * tempsMoyen;
+
+  /// Préfixes uniques pour les services d'un établissement ([noms] : id → nom).
+  /// Un préfixe déjà défini dans Firestore ([imposes]) est gardé tel quel.
+  /// Sinon : première lettre du nom, sans accent ; si elle est déjà prise,
+  /// première lettre + lettre suivante du nom (« Passeport », « Permis » → P, PE).
+  /// L'ordre des identifiants rend le résultat stable d'un appareil à l'autre.
+  static Map<String, String> prefixes(Map<String, String> noms, [Map<String, String> imposes = const {}]) {
+    final result = <String, String>{};
+    final pris = <String>{...imposes.values};
+    final ids = noms.keys.toList()..sort();
+    for (final id in ids) {
+      final impose = imposes[id];
+      if (impose != null && impose.isNotEmpty) {
+        result[id] = impose;
+        continue;
+      }
+      final lettres = _lettres(noms[id] ?? '');
+      final premiere = lettres.isEmpty ? 'T' : lettres[0];
+      var choix = premiere;
+      if (pris.contains(choix)) {
+        choix = '';
+        for (final c in lettres.skip(1)) {
+          if (!pris.contains('$premiere$c')) {
+            choix = '$premiere$c';
+            break;
+          }
+        }
+        for (var n = 2; choix.isEmpty; n++) {
+          if (!pris.contains('$premiere$n')) choix = '$premiere$n';
+        }
+      }
+      pris.add(choix);
+      result[id] = choix;
+    }
+    return result;
+  }
+
+  /// Lettres A-Z du nom, en majuscules et sans accent.
+  static List<String> _lettres(String nom) {
+    const from = 'ÀÂÄÉÈÊËÎÏÔÖÙÛÜÇ';
+    const to = 'AAAEEEEIIOOUUUC';
+    final out = <String>[];
+    for (final ch in nom.trim().toUpperCase().split('')) {
+      final i = from.indexOf(ch);
+      final c = i >= 0 ? to[i] : ch;
+      if (RegExp(r'^[A-Z]$').hasMatch(c)) out.add(c);
+    }
+    return out;
+  }
 }

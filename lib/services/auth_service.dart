@@ -1,6 +1,8 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 
+import '../core/l10n.dart';
+
 /// Regroupe tout ce qui touche au compte du citoyen (Firebase Auth + profil Firestore).
 class AuthService {
   final _auth = FirebaseAuth.instance;
@@ -30,32 +32,11 @@ class AuthService {
       'profil': name.trim(),
       'email': email.trim(),
       'role': 'citoyen',
-      'jeton': null, // token de notification, enregistré à l'étape des notifications
+      'langue': AppSettings.locale.value.languageCode,
+      'notifications': true,
       'creeLe': FieldValue.serverTimestamp(),
     });
   }
 
   Future<void> signOut() => _auth.signOut();
-
-  /// Traduit les codes d'erreur Firebase en messages clairs.
-  static String message(String code) {
-    switch (code) {
-      case 'invalid-credential':
-      case 'wrong-password':
-      case 'user-not-found':
-        return 'Mot de passe incorrect. Réessayez ou créez un compte.';
-      case 'invalid-email':
-        return 'Adresse e-mail invalide.';
-      case 'email-already-in-use':
-        return 'Un compte existe déjà avec cet e-mail.';
-      case 'weak-password':
-        return 'Mot de passe trop court (6 caractères minimum).';
-      case 'network-request-failed':
-        return 'Pas de connexion internet. Réessayez.';
-      case 'too-many-requests':
-        return 'Trop de tentatives. Patientez un instant.';
-      default:
-        return 'Une erreur est survenue ($code).';
-    }
-  }
 }

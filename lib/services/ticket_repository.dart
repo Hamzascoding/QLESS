@@ -7,56 +7,60 @@ import '../models/establishment.dart';
 import '../models/ticket.dart';
 import '../models/ticket_view.dart';
 
-/// Erreur métier avec un message prêt à afficher.
+/// Erreur métier. [code] est traduit à l'affichage par AppText.ticketError.
 class TicketException implements Exception {
-  TicketException(this.message);
-  final String message;
+  TicketException(this.code);
+  final String code;
 }
 
 class TicketRepository {
   final _db = FirebaseFirestore.instance;
 
-  /// Crée un ticket : réserve le prochain numéro de la file puis enregistre le ticket,
-  /// le tout dans une transaction pour éviter deux numéros identiques.
+  /// Crée un ticket dans une seule transaction :
+  /// - refuse si la file est fermée ou si le citoyen a déjà un ticket actif dans ce service ;
+  /// - réserve le prochain numéro (`dernierNumero`) ;
+  /// - ajoute le numéro à la liste d'attente (`attente`) et le citoyen aux actifs (`actifs`).
+  /// Deux demandes simultanées ne peuvent donc ni obtenir le même numéro, ni créer deux tickets.
   Future<Ticket> createTicket({
     required Establishment establishment,
     required ServiceStatus service,
   }) async {
     final user = FirebaseAuth.instance.currentUser;
-    if (user == null) throw TicketException('Vous devez être connecté.');
+    if (user == null) throw TicketException('not-signed-in');
 
-    // Un seul ticket actif par service et par citoyen.
-    final mine = await _db.collection('tickets').where('utilisateur', isEqualTo: user.uid).get();
-    final dejaActif = mine.docs.any((d) {
-      final m = d.data();
-      return m['serviceId'] == service.id && TicketStatus.actifs.contains(m['statut']);
-    });
-    if (dejaActif) {
-      throw TicketException('Vous avez déjà un ticket actif pour ce service.');
-    }
-
-    final queueRef = _db
-        .collection('establishments')
-        .doc(establishment.id)
-        .collection('queues')
-        .doc(service.id);
+    final queueRef = _queue(establishment.id, service.id);
     final ticketRef = _db.collection('tickets').doc();
-    final prefixe = _prefix(service.nom);
+    final prefixe = service.prefixe;
+    final today = jourUtc(DateTime.now());
 
     final result = await _db.runTransaction<(int, int)>((tx) async {
       final snap = await tx.get(queueRef);
       final data = snap.data() ?? {};
       if (data['etat'] == 'fermee') {
-        throw TicketException('Cette file est fermée pour le moment.');
+        throw TicketException('queue-closed');
       }
-      final enCours = (data['ticketEnCours'] as num?)?.toInt() ?? 0;
-      final suivant = ((data['dernierNumero'] as num?)?.toInt() ?? 0) + 1;
-      final positionInitiale = suivant - enCours;
+      final actifs = _strings(data['actifs']);
+      if (actifs.contains(user.uid)) {
+        throw TicketException('already-active');
+      }
+      final attente = _ints(data['attente']);
+      // Nouveau jour et file vide : la numérotation repart de 1.
+      final nouveauJour = attente.isEmpty && (data['jour'] as num?)?.toInt() != today;
+      final suivant = nouveauJour ? 1 : ((data['dernierNumero'] as num?)?.toInt() ?? 0) + 1;
+      final positionInitiale = attente.length + 1;
 
+      // Seuls ces champs changent : les règles de sécurité le vérifient.
+      final changes = <String, Object>{
+        'dernierNumero': suivant,
+        'attente': [...attente, suivant],
+        'actifs': [...actifs, user.uid],
+        if (nouveauJour) 'jour': today,
+        if (nouveauJour) 'ticketEnCours': 0,
+      };
       if (snap.exists) {
-        tx.update(queueRef, {'dernierNumero': suivant});
+        tx.update(queueRef, changes);
       } else {
-        tx.set(queueRef, {'etat': 'ouverte', 'ticketEnCours': 0, 'dernierNumero': suivant});
+        tx.set(queueRef, {'etat': 'ouverte', 'ticketEnCours': 0, ...changes});
       }
       tx.set(ticketRef, {
         'numero': suivant,
@@ -99,7 +103,7 @@ class TicketRepository {
         final ref = _db.collection('tickets').doc(ticketId);
         final first = await ref.get();
         if (!first.exists) {
-          controller.addError(TicketException('Ticket introuvable.'));
+          controller.addError(TicketException('not-found'));
           return;
         }
         var ticket = Ticket.fromDoc(first);
@@ -107,9 +111,10 @@ class TicketRepository {
         final service = await base.collection('services').doc(ticket.serviceId).get();
         final tempsMoyen = (service.data()?['tempsMoyen'] as num?)?.toInt() ?? 5;
         var enCours = 0;
+        var attente = <int>[];
 
         void emit() => controller.add(
-              TicketView(ticket: ticket, ticketEnCours: enCours, tempsMoyen: tempsMoyen),
+              TicketView(ticket: ticket, ticketEnCours: enCours, tempsMoyen: tempsMoyen, attente: attente),
             );
 
         subTicket = ref.snapshots().listen((d) {
@@ -120,6 +125,7 @@ class TicketRepository {
         }, onError: controller.addError);
         subQueue = base.collection('queues').doc(ticket.serviceId).snapshots().listen((d) {
           enCours = (d.data()?['ticketEnCours'] as num?)?.toInt() ?? 0;
+          attente = _ints(d.data()?['attente']);
           emit();
         }, onError: controller.addError);
       } catch (e) {
@@ -145,20 +151,42 @@ class TicketRepository {
     });
   }
 
-  /// Annule un ticket encore en attente.
-  Future<void> cancelTicket(String ticketId) {
-    return _db.collection('tickets').doc(ticketId).update({'statut': TicketStatus.annule});
+  /// Annule un ticket encore en attente, et le retire de la file dans la même transaction.
+  Future<void> cancelTicket(String ticketId) async {
+    final uid = FirebaseAuth.instance.currentUser?.uid;
+    final ref = _db.collection('tickets').doc(ticketId);
+    await _db.runTransaction((tx) async {
+      final snap = await tx.get(ref);
+      final m = snap.data();
+      if (m == null) throw TicketException('not-found');
+      if (m['utilisateur'] != uid) throw TicketException('not-owner');
+      if (m['statut'] != TicketStatus.enAttente) {
+        throw TicketException('cannot-cancel');
+      }
+      final queueRef = _queue(m['etablissementId'] as String, m['serviceId'] as String);
+      tx.update(ref, {'statut': TicketStatus.annule, 'annuleLe': FieldValue.serverTimestamp()});
+      // derniereAnnulation : les règles vérifient que le numéro retiré est celui de CE ticket.
+      tx.update(queueRef, {
+        'attente': FieldValue.arrayRemove([m['numero']]),
+        'actifs': FieldValue.arrayRemove([m['utilisateur']]),
+        'derniereAnnulation': ticketId,
+      });
+    });
   }
 
-  /// Première lettre du service, sans accent : « État civil » → E.
-  static String _prefix(String name) {
-    const from = 'ÀÂÄÉÈÊËÎÏÔÖÙÛÜÇ';
-    const to = 'AAAEEEEIIOOUUUC';
-    for (final ch in name.trim().toUpperCase().split('')) {
-      final i = from.indexOf(ch);
-      final c = i >= 0 ? to[i] : ch;
-      if (RegExp(r'[A-Z]').hasMatch(c)) return c;
-    }
-    return 'T';
+  /// Jour de la numérotation, en UTC, au format AAAAMMJJ.
+  /// Les règles de sécurité calculent la même valeur avec l'heure du serveur.
+  static int jourUtc(DateTime t) {
+    final u = t.toUtc();
+    return u.year * 10000 + u.month * 100 + u.day;
   }
+
+  DocumentReference<Map<String, dynamic>> _queue(String estId, String serviceId) =>
+      _db.collection('establishments').doc(estId).collection('queues').doc(serviceId);
+
+  static List<int> _ints(Object? v) =>
+      v is List ? v.whereType<num>().map((n) => n.toInt()).toList() : <int>[];
+
+  static List<String> _strings(Object? v) =>
+      v is List ? v.whereType<String>().toList() : <String>[];
 }

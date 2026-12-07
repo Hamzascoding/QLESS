@@ -1,0 +1,163 @@
+rules_version = '2';
+
+// Règles de sécurité QLESS (base partagée par QLESS-citoyen et QLESS-guichet).
+// Rôles (champ users/{uid}.role) :
+//   - citoyen : prend, suit et annule ses propres tickets.
+//   - agent   : travailleur de guichet, limité à users/{uid}.etablissementId.
+// Les comptes agent sont créés par le responsable (console Firebase) : personne ne peut se donner ce rôle.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function profile() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
+    }
+
+    function isAgentOf(estId) {
+      return signedIn()
+        && exists(/databases/$(database)/documents/users/$(request.auth.uid))
+        && profile().role == 'agent'
+        && profile().etablissementId == estId;
+    }
+
+    // Jour de la numérotation (UTC, AAAAMMJJ), même calcul que TicketRepository.jourUtc.
+    function today() {
+      return request.time.year() * 10000 + request.time.month() * 100 + request.time.day();
+    }
+
+    function onlyChanged(keys) {
+      return request.resource.data.diff(resource.data).affectedKeys().hasOnly(keys);
+    }
+
+    // ---------- Profils ----------
+    match /users/{uid} {
+      allow read: if signedIn() && request.auth.uid == uid;
+      // Inscription citoyen : uniquement le rôle « citoyen ».
+      allow create: if signedIn() && request.auth.uid == uid
+        && request.resource.data.role == 'citoyen'
+        && !('etablissementId' in request.resource.data);
+      // Le citoyen modifie son profil, jamais son rôle ni son établissement.
+      allow update: if signedIn() && request.auth.uid == uid
+        && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['role', 'etablissementId']);
+      allow delete: if false;
+    }
+
+    // ---------- Établissements ----------
+    match /establishments/{estId} {
+      allow read: if signedIn();
+      allow write: if false; // données de référence (futur import depuis l'API)
+
+      match /services/{serviceId} {
+        allow read: if signedIn();
+        allow write: if false;
+      }
+
+      match /guichets/{guichetId} {
+        allow read, create, update: if isAgentOf(estId);
+        allow delete: if false;
+      }
+
+      match /queues/{serviceId} {
+        allow read: if signedIn();
+
+        function cancelsOwnTicket(estId, serviceId, ticketId) {
+          let before = get(/databases/$(database)/documents/tickets/$(ticketId)).data;
+          let after = getAfter(/databases/$(database)/documents/tickets/$(ticketId)).data;
+          return before.utilisateur == request.auth.uid
+            && before.etablissementId == estId
+            && before.serviceId == serviceId
+            && before.statut == 'en_attente'
+            && after.statut == 'annule'
+            && request.resource.data.attente
+                 == resource.data.get('attente', []).removeAll([before.numero])
+            && request.resource.data.actifs
+                 == resource.data.get('actifs', []).removeAll([request.auth.uid]);
+        }
+
+        // Agent de l'établissement : appel, clôture, ouverture/fermeture, resynchronisation.
+        allow create, update: if isAgentOf(estId);
+
+        // Citoyen : file inexistante, création par son premier ticket.
+        allow create: if signedIn()
+          && request.resource.data.dernierNumero == 1
+          && request.resource.data.attente == [1]
+          && request.resource.data.actifs == [request.auth.uid]
+          && request.resource.data.ticketEnCours == 0
+          && request.resource.data.etat == 'ouverte'
+          && request.resource.data.jour == today();
+
+        // Citoyen : prise de ticket (numéro suivant, ajout en fin de file, un seul ticket actif).
+        allow update: if signedIn()
+          && resource.data.get('etat', 'ouverte') != 'fermee'
+          && onlyChanged(['dernierNumero', 'attente', 'actifs'])
+          && request.resource.data.dernierNumero == resource.data.get('dernierNumero', 0) + 1
+          && request.resource.data.attente
+               == resource.data.get('attente', []).concat([request.resource.data.dernierNumero])
+          && !(request.auth.uid in resource.data.get('actifs', []))
+          && request.resource.data.actifs
+               == resource.data.get('actifs', []).concat([request.auth.uid]);
+
+        // Citoyen : premier ticket d'un nouveau jour, file vide → la numérotation repart de 1.
+        allow update: if signedIn()
+          && resource.data.get('etat', 'ouverte') != 'fermee'
+          && resource.data.get('attente', []).size() == 0
+          && resource.data.get('jour', 0) != today()
+          && onlyChanged(['dernierNumero', 'attente', 'actifs', 'jour', 'ticketEnCours'])
+          && request.resource.data.jour == today()
+          && request.resource.data.dernierNumero == 1
+          && request.resource.data.attente == [1]
+          && request.resource.data.ticketEnCours == 0
+          && !(request.auth.uid in resource.data.get('actifs', []))
+          && request.resource.data.actifs
+               == resource.data.get('actifs', []).concat([request.auth.uid]);
+
+        // Citoyen : annulation. Retire seulement le numéro du ticket qu'il annule
+        // dans la même transaction (derniereAnnulation), et son propre identifiant.
+        allow update: if signedIn()
+          && onlyChanged(['attente', 'actifs', 'derniereAnnulation'])
+          && cancelsOwnTicket(estId, serviceId, request.resource.data.derniereAnnulation);
+      }
+    }
+
+    // ---------- Tickets ----------
+    match /tickets/{ticketId} {
+      allow read: if signedIn()
+        && (resource.data.utilisateur == request.auth.uid || isAgentOf(resource.data.etablissementId));
+
+      // Création par le citoyen, dans la même transaction que la file (numéro réservé).
+      allow create: if signedIn()
+        && request.resource.data.utilisateur == request.auth.uid
+        && request.resource.data.statut == 'en_attente'
+        && getAfter(/databases/$(database)/documents/establishments/$(request.resource.data.etablissementId)/queues/$(request.resource.data.serviceId)).data.dernierNumero
+             == request.resource.data.numero;
+
+      // Annulation par le citoyen : en attente → annulé, rien d'autre.
+      allow update: if signedIn()
+        && resource.data.utilisateur == request.auth.uid
+        && resource.data.statut == 'en_attente'
+        && request.resource.data.statut == 'annule'
+        && onlyChanged(['statut', 'annuleLe']);
+
+      // Agent de l'établissement : appel, clôture.
+      allow update: if isAgentOf(resource.data.etablissementId)
+        && request.resource.data.etablissementId == resource.data.etablissementId
+        && request.resource.data.utilisateur == resource.data.utilisateur;
+
+      allow delete: if false;
+    }
+
+    // Avis des citoyens : écriture seule, lecture via la console Firebase.
+    match /feedback/{id} {
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly(['utilisateur', 'message', 'langue', 'creeLe'])
+        && request.resource.data.utilisateur == request.auth.uid
+        && request.resource.data.message is string
+        && request.resource.data.message.size() > 0
+        && request.resource.data.message.size() <= 2000;
+      allow read, update, delete: if false;
+    }
+  }
+}

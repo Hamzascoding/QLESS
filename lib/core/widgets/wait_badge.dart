@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../app_colors.dart';
+import '../l10n.dart';
 
 /// Pastille « ~25 min » : vert (court), orange (moyen), rouge (long).
 class WaitBadge extends StatelessWidget {
@@ -24,7 +25,7 @@ class WaitBadge extends StatelessWidget {
         borderRadius: BorderRadius.circular(999),
       ),
       child: Text(
-        '~$minutes min',
+        AppText.of(context).minutes(minutes),
         style: TextStyle(color: color, fontSize: 12, fontWeight: FontWeight.w700),
       ),
     );

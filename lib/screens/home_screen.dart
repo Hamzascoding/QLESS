@@ -3,9 +3,9 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import '../core/app_colors.dart';
+import '../core/l10n.dart';
 import '../core/widgets/q_button.dart';
 import '../core/widgets/q_card.dart';
-import '../core/widgets/wait_badge.dart';
 import '../models/establishment.dart';
 import '../services/establishment_repository.dart';
 import '../services/seed_service.dart';
@@ -23,14 +23,15 @@ class HomeScreen extends StatefulWidget {
 }
 
 class _HomeScreenState extends State<HomeScreen> {
-  static const _categories = ['Tous', 'Mairie', 'Poste', 'Santé'];
+  // Valeurs du champ « categorie » ; '' = toutes. Le libellé affiché est traduit.
+  static const _categories = ['', 'Mairie', 'Poste', 'Santé'];
 
   final _repo = EstablishmentRepository();
   late final Stream<List<Establishment>> _stream = _repo.establishments();
   late final Stream<List<Ticket>> _tickets = TicketRepository().myTickets();
 
   String _query = '';
-  String _category = 'Tous';
+  String _category = '';
   bool _seeding = false;
 
   Future<void> _seed() async {
@@ -39,7 +40,7 @@ class _HomeScreenState extends State<HomeScreen> {
       await SeedService().seedDemo();
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Erreur : $e')));
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(AppText.of(context).error(e))));
       }
     } finally {
       if (mounted) setState(() => _seeding = false);
@@ -49,7 +50,7 @@ class _HomeScreenState extends State<HomeScreen> {
   List<Establishment> _filter(List<Establishment> all) {
     final q = _query.trim().toLowerCase();
     return all.where((e) {
-      final okCategory = _category == 'Tous' || e.categorie == _category;
+      final okCategory = _category.isEmpty || e.categorie == _category;
       final okQuery = q.isEmpty || e.nom.toLowerCase().contains(q) || e.categorie.toLowerCase().contains(q);
       return okCategory && okQuery;
     }).toList();
@@ -57,18 +58,19 @@ class _HomeScreenState extends State<HomeScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final tx = AppText.of(context);
     final fullName = FirebaseAuth.instance.currentUser?.displayName ?? '';
-    final firstName = fullName.trim().isEmpty ? 'citoyen' : fullName.trim().split(' ').first;
+    final firstName = fullName.trim().isEmpty ? tx.defaultName : fullName.trim().split(' ').first;
 
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text('Bonjour, $firstName',
+          Text(tx.hello(firstName),
               style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w800, color: AppColors.ink)),
           const SizedBox(height: 14),
-                    StreamBuilder<List<Ticket>>(
+          StreamBuilder<List<Ticket>>(
             stream: _tickets,
             builder: (context, snapshot) {
               final actifs = (snapshot.data ?? []).where((t) => t.actif).toList();
@@ -90,7 +92,7 @@ class _HomeScreenState extends State<HomeScreen> {
                         children: [
                           Expanded(
                             child: Text(
-                              'Ticket ${t.label} · ${t.serviceNom}',
+                              tx.activeTicket(t.label, t.serviceNom),
                               style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700),
                             ),
                           ),
@@ -105,9 +107,9 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
           TextField(
             onChanged: (v) => setState(() => _query = v),
-            decoration: const InputDecoration(
-              hintText: 'Rechercher un établissement',
-              prefixIcon: Icon(Icons.search),
+            decoration: InputDecoration(
+              hintText: tx.searchHint,
+              prefixIcon: const Icon(Icons.search),
             ),
           ),
           const SizedBox(height: 12),
@@ -120,7 +122,7 @@ class _HomeScreenState extends State<HomeScreen> {
               itemBuilder: (_, i) {
                 final c = _categories[i];
                 return ChoiceChip(
-                  label: Text(c),
+                  label: Text(c.isEmpty ? tx.categoryAll : tx.category(c)),
                   selected: _category == c,
                   onSelected: (_) => setState(() => _category = c),
                   selectedColor: AppColors.primary,
@@ -142,20 +144,20 @@ class _HomeScreenState extends State<HomeScreen> {
               stream: _stream,
               builder: (context, snapshot) {
                 if (snapshot.hasError) {
-                  return const Center(
-                    child: Text('Impossible de charger les établissements.',
-                        style: TextStyle(color: AppColors.danger)),
+                  return Center(
+                    child: Text(tx.errLoadEstablishments,
+                        style: const TextStyle(color: AppColors.danger)),
                   );
                 }
                 if (!snapshot.hasData) {
                   return const Center(child: CircularProgressIndicator());
                 }
                 final all = snapshot.data!;
-                if (all.isEmpty) return _empty();
+                if (all.isEmpty) return _empty(tx);
                 final list = _filter(all);
                 if (list.isEmpty) {
-                  return const Center(
-                    child: Text('Aucun établissement trouvé.', style: TextStyle(color: AppColors.muted)),
+                  return Center(
+                    child: Text(tx.noEstablishmentFound, style: const TextStyle(color: AppColors.muted)),
                   );
                 }
                 return ListView.separated(
@@ -177,20 +179,20 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  Widget _empty() {
+  Widget _empty(AppText tx) {
     return Center(
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
           const Icon(Icons.apartment_outlined, size: 48, color: AppColors.muted),
           const SizedBox(height: 8),
-          const Text('Aucun établissement pour le moment.', style: TextStyle(color: AppColors.muted)),
+          Text(tx.noEstablishments, style: const TextStyle(color: AppColors.muted)),
           if (kDebugMode) ...[
             const SizedBox(height: 16),
             SizedBox(
               width: 260,
               child: QButton(
-                label: 'Ajouter des données de démonstration',
+                label: tx.seedDemo,
                 loading: _seeding,
                 onPressed: _seed,
               ),
@@ -213,11 +215,10 @@ class _EstablishmentCard extends StatefulWidget {
 }
 
 class _EstablishmentCardState extends State<_EstablishmentCard> {
-  late final Stream<int> _wait = EstablishmentRepository().waitMinutes(widget.establishment.id);
-
   @override
   Widget build(BuildContext context) {
     final e = widget.establishment;
+    final tx = AppText.of(context);
     return QCard(
       onTap: widget.onTap,
       child: Row(
@@ -229,16 +230,13 @@ class _EstablishmentCardState extends State<_EstablishmentCard> {
                 Text(e.nom, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
                 const SizedBox(height: 2),
                 Text(
-                  '${e.ouvert ? 'Ouvert' : 'Fermé'} · ${e.categorie}',
+                  '${e.ouvert ? tx.open : tx.closed} · ${tx.category(e.categorie)}',
                   style: const TextStyle(color: AppColors.muted, fontSize: 12),
                 ),
               ],
             ),
           ),
-          StreamBuilder<int>(
-            stream: _wait,
-            builder: (_, s) => s.hasData ? WaitBadge(minutes: s.data!) : const SizedBox.shrink(),
-          ),
+          const Icon(Icons.chevron_right, color: AppColors.muted),
         ],
       ),
     );

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../core/app_colors.dart';
+import '../core/l10n.dart';
 import '../core/widgets/q_button.dart';
 import '../models/establishment.dart';
 import '../models/ticket.dart';
@@ -23,6 +24,7 @@ class _ConfirmTicketSheetState extends State<ConfirmTicketSheet> {
   String? _error;
 
   Future<void> _confirm() async {
+    final t = AppText.of(context);
     setState(() {
       _loading = true;
       _error = null;
@@ -34,9 +36,9 @@ class _ConfirmTicketSheetState extends State<ConfirmTicketSheet> {
       );
       if (mounted) Navigator.of(context).pop<Ticket>(ticket);
     } on TicketException catch (e) {
-      if (mounted) setState(() => _error = e.message);
+      if (mounted) setState(() => _error = t.ticketError(e.code));
     } catch (_) {
-      if (mounted) setState(() => _error = 'Impossible de créer le ticket. Réessayez.');
+      if (mounted) setState(() => _error = t.errCreateTicket);
     } finally {
       if (mounted) setState(() => _loading = false);
     }
@@ -44,6 +46,7 @@ class _ConfirmTicketSheetState extends State<ConfirmTicketSheet> {
 
   @override
   Widget build(BuildContext context) {
+    final t = AppText.of(context);
     final s = widget.service;
     return Padding(
       padding: EdgeInsets.fromLTRB(20, 4, 20, 20 + MediaQuery.of(context).viewInsets.bottom),
@@ -51,24 +54,24 @@ class _ConfirmTicketSheetState extends State<ConfirmTicketSheet> {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text('Confirmer votre ticket',
-              style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800, color: AppColors.ink)),
+          Text(t.confirmTitle,
+              style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800, color: AppColors.ink)),
           const SizedBox(height: 2),
           Text('${widget.establishment.nom} · ${s.nom}',
               style: const TextStyle(color: AppColors.muted)),
           const SizedBox(height: 16),
-          _InfoRow(title: 'Attente estimée', subtitle: 'Selon la file actuelle', value: '~${s.attente} min'),
+          _InfoRow(title: t.estimatedWait, subtitle: t.byCurrentQueue, value: t.minutes(s.attente)),
           const SizedBox(height: 10),
-          _InfoRow(title: 'Devant vous', subtitle: 'Personnes en attente', value: '${s.enFile}'),
+          _InfoRow(title: t.ahead, subtitle: t.peopleWaiting, value: '${s.enFile}'),
           if (_error != null) ...[
             const SizedBox(height: 12),
             Text(_error!, style: const TextStyle(color: AppColors.danger, fontWeight: FontWeight.w600)),
           ],
           const SizedBox(height: 18),
-          QButton(label: 'Confirmer le ticket', loading: _loading, onPressed: _confirm),
+          QButton(label: t.confirmTicket, loading: _loading, onPressed: _confirm),
           const SizedBox(height: 10),
           QButton(
-            label: 'Annuler',
+            label: t.cancel,
             style: QButtonStyle.outline,
             onPressed: _loading ? null : () => Navigator.of(context).pop(),
           ),

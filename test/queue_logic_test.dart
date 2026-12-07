@@ -1,0 +1,94 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:qless/models/establishment.dart';
+import 'package:qless/models/ticket.dart';
+import 'package:qless/models/ticket_view.dart';
+import 'package:qless/services/ticket_repository.dart';
+
+Ticket _ticket({int numero = 5, String statut = TicketStatus.enAttente, int positionInitiale = 4}) => Ticket(
+      id: 't1',
+      numero: numero,
+      prefixe: 'E',
+      utilisateur: 'u1',
+      etablissementId: 'e1',
+      etablissementNom: 'Mairie',
+      serviceId: 's1',
+      serviceNom: 'État civil',
+      statut: statut,
+      positionInitiale: positionInitiale,
+    );
+
+void main() {
+  group('Préfixes de tickets', () {
+    test('première lettre sans accent', () {
+      expect(ServiceStatus.prefixes({'a': 'État civil', 'b': 'Mandats'}), {'a': 'E', 'b': 'M'});
+    });
+
+    test('deux services avec la même lettre reçoivent des préfixes différents', () {
+      final p = ServiceStatus.prefixes({'a': 'Passeport', 'b': 'Permis', 'c': 'Poste'});
+      expect(p['a'], 'P');
+      expect(p.values.toSet().length, 3);
+    });
+
+    test('résultat stable quel que soit l\'ordre de lecture', () {
+      final p1 = ServiceStatus.prefixes({'a': 'Passeport', 'b': 'Permis'});
+      final p2 = ServiceStatus.prefixes({'b': 'Permis', 'a': 'Passeport'});
+      expect(p1, p2);
+    });
+
+    test('un préfixe défini dans Firestore est gardé et réservé', () {
+      final p = ServiceStatus.prefixes({'a': 'Passeport', 'b': 'Permis'}, {'b': 'P'});
+      expect(p['b'], 'P');
+      expect(p['a'], isNot('P'));
+    });
+
+    test('nom sans lettre : préfixe T', () {
+      expect(ServiceStatus.prefixes({'a': '123'})['a'], 'T');
+    });
+  });
+
+  group('Attente et position', () {
+    test('attente = personnes devant × temps moyen, jamais négative', () {
+      expect(ServiceStatus.estimerAttente(3, 4), 12);
+      expect(ServiceStatus.estimerAttente(-1, 4), 0);
+    });
+
+    test('position = rang du numéro dans la liste d\'attente', () {
+      final v = TicketView(ticket: _ticket(numero: 7), ticketEnCours: 3, tempsMoyen: 5, attente: const [4, 6, 7, 9]);
+      expect(v.position, 3);
+      expect(v.attenteMinutes, 10);
+      expect(v.approche, isTrue);
+    });
+
+    test('ticket appelé : plus de position', () {
+      final v = TicketView(
+        ticket: _ticket(statut: TicketStatus.appele),
+        ticketEnCours: 5,
+        tempsMoyen: 5,
+        attente: const [6],
+      );
+      expect(v.position, 0);
+      expect(v.appele, isTrue);
+    });
+
+    test('progression entre 0 et 1', () {
+      final v = TicketView(ticket: _ticket(numero: 5, positionInitiale: 4), ticketEnCours: 0, tempsMoyen: 5, attente: const [5]);
+      expect(v.progression, 0.75);
+    });
+
+    test('libellé du ticket sur 3 chiffres', () {
+      expect(_ticket(numero: 7).label, 'E-007');
+    });
+
+    test('statuts actifs', () {
+      expect(_ticket(statut: TicketStatus.enService).actif, isTrue);
+      expect(_ticket(statut: TicketStatus.absent).actif, isFalse);
+    });
+  });
+
+  group('Remise à zéro quotidienne', () {
+    test('jour au format AAAAMMJJ, en UTC', () {
+      expect(TicketRepository.jourUtc(DateTime.utc(2026, 12, 6, 23, 59)), 20261206);
+      expect(TicketRepository.jourUtc(DateTime.utc(2027, 1, 2)), 20270102);
+    });
+  });
+}

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../core/app_colors.dart';
+import '../core/l10n.dart';
 import '../core/widgets/q_button.dart';
 import '../core/widgets/status_pill.dart';
 import '../models/ticket.dart';
@@ -23,16 +24,17 @@ class _MyTicketScreenState extends State<MyTicketScreen> {
   bool _cancelling = false;
 
   Future<void> _cancel(Ticket t) async {
+    final tx = AppText.of(context);
     final ok = await showDialog<bool>(
       context: context,
       builder: (_) => AlertDialog(
-        title: const Text('Annuler le ticket ?'),
-        content: Text('Le ticket ${t.label} sera annulé et vous perdrez votre place.'),
+        title: Text(tx.cancelTitle),
+        content: Text(tx.cancelBody(t.label)),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Non')),
+          TextButton(onPressed: () => Navigator.pop(context, false), child: Text(tx.no)),
           TextButton(
             onPressed: () => Navigator.pop(context, true),
-            child: const Text('Oui, annuler', style: TextStyle(color: AppColors.danger)),
+            child: Text(tx.yesCancel, style: const TextStyle(color: AppColors.danger)),
           ),
         ],
       ),
@@ -42,10 +44,14 @@ class _MyTicketScreenState extends State<MyTicketScreen> {
     setState(() => _cancelling = true);
     try {
       await _repo.cancelTicket(t.id);
+    } on TicketException catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tx.ticketError(e.code))));
+      }
     } catch (_) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Pas de connexion. Réessayez.')),
+          SnackBar(content: Text(tx.noConnection)),
         );
       }
     } finally {
@@ -55,14 +61,15 @@ class _MyTicketScreenState extends State<MyTicketScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final tx = AppText.of(context);
     return Scaffold(
-      appBar: AppBar(title: const Text('Mon ticket')),
+      appBar: AppBar(title: Text(tx.myTicket)),
       body: StreamBuilder<TicketView>(
         stream: _stream,
         builder: (context, snapshot) {
           if (snapshot.hasError) {
-            return const Center(
-              child: Text('Impossible de charger le ticket.', style: TextStyle(color: AppColors.danger)),
+            return Center(
+              child: Text(tx.errLoadTicket, style: const TextStyle(color: AppColors.danger)),
             );
           }
           if (!snapshot.hasData) return const Center(child: CircularProgressIndicator());
@@ -73,6 +80,12 @@ class _MyTicketScreenState extends State<MyTicketScreen> {
             padding: const EdgeInsets.all(16),
             children: [
               if (t.actif && (v.appele || v.approche)) _Alert(view: v),
+              if (t.statut == TicketStatus.enService)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 12),
+                  child: Text(tx.inService(t.guichetNom),
+                      style: const TextStyle(color: AppColors.primary, fontWeight: FontWeight.w700)),
+                ),
               Container(
                 padding: const EdgeInsets.symmetric(vertical: 22, horizontal: 16),
                 decoration: BoxDecoration(
@@ -87,45 +100,51 @@ class _MyTicketScreenState extends State<MyTicketScreen> {
                     Text(t.label,
                         style: const TextStyle(color: Colors.white, fontSize: 54, fontWeight: FontWeight.w800)),
                     const SizedBox(height: 6),
-                    StatusPill(statut: v.appele && t.actif ? TicketStatus.appele : t.statut),
+                    StatusPill(statut: t.statut),
                   ],
                 ),
               ),
               const SizedBox(height: 12),
               Row(
                 children: [
-                  Expanded(child: _Stat(label: 'Position', value: t.actif && !v.appele ? '${v.position}' : '—')),
+                  Expanded(child: _Stat(label: tx.position, value: v.position > 0 ? '${v.position}' : '—')),
                   const SizedBox(width: 10),
-                  Expanded(child: _Stat(label: 'Attente', value: t.actif && !v.appele ? '~${v.attente} min' : '—')),
+                  Expanded(child: _Stat(label: tx.wait, value: v.position > 0 ? tx.minutes(v.attenteMinutes) : '—')),
                   const SizedBox(width: 10),
-                  Expanded(child: _Stat(label: 'En cours', value: v.enCoursLabel)),
+                  Expanded(child: _Stat(label: tx.nowServing, value: v.enCoursLabel)),
                 ],
               ),
               const SizedBox(height: 18),
-              const Text('Progression de la file', style: TextStyle(fontWeight: FontWeight.w700)),
+              Text(tx.queueProgress, style: const TextStyle(fontWeight: FontWeight.w700)),
               const SizedBox(height: 8),
               ClipRRect(
                 borderRadius: BorderRadius.circular(999),
                 child: LinearProgressIndicator(
-                  value: t.actif ? (v.appele ? 1 : v.progression) : (t.statut == TicketStatus.termine ? 1 : 0),
+                  value: t.actif
+                      ? (t.statut == TicketStatus.enAttente ? v.progression : 1)
+                      : (t.statut == TicketStatus.termine ? 1 : 0),
                   minHeight: 10,
                   backgroundColor: AppColors.primaryLight,
                   color: AppColors.primary,
                 ),
               ),
               const SizedBox(height: 6),
-              const Text('Mise à jour en temps réel', style: TextStyle(color: AppColors.muted, fontSize: 12)),
+              Text(tx.realtime, style: const TextStyle(color: AppColors.muted, fontSize: 12)),
               const SizedBox(height: 24),
               if (t.statut == TicketStatus.enAttente)
                 QButton(
-                  label: 'Annuler mon ticket',
+                  label: tx.cancelMyTicket,
                   style: QButtonStyle.danger,
                   loading: _cancelling,
                   onPressed: () => _cancel(t),
                 )
               else if (!t.actif)
                 Text(
-                  t.statut == TicketStatus.annule ? 'Ce ticket a été annulé.' : 'Ce ticket est terminé.',
+                  switch (t.statut) {
+                    TicketStatus.annule => tx.ticketCancelled,
+                    TicketStatus.absent => tx.ticketAbsent,
+                    _ => tx.ticketDone,
+                  },
                   textAlign: TextAlign.center,
                   style: const TextStyle(color: AppColors.muted),
                 ),
@@ -144,10 +163,11 @@ class _Alert extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final title = view.appele ? 'C\'est votre tour !' : 'Votre tour approche';
+    final tx = AppText.of(context);
+    final title = view.appele ? tx.yourTurn : tx.turnSoon;
     final text = view.appele
-        ? 'Ticket ${view.ticket.label} : présentez-vous au guichet.'
-        : 'Plus que ${view.position - 1} personne${view.position - 1 > 1 ? 's' : ''} avant vous. Rendez-vous bientôt au guichet.';
+        ? tx.goToCounter(view.ticket.label, view.ticket.guichetNom)
+        : tx.peopleBefore(view.position - 1);
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
       padding: const EdgeInsets.all(14),
