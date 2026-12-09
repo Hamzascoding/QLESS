@@ -78,7 +78,7 @@ class _LoginScreenState extends State<LoginScreen> {
   @override
   Widget build(BuildContext context) {
     final t = AppText.of(context);
-    final arabe = AppSettings.locale.value.languageCode == 'ar';
+    final langue = AppSettings.locale.value.languageCode;
     return Scaffold(
       body: SafeArea(
         child: SingleChildScrollView(
@@ -88,10 +88,26 @@ class _LoginScreenState extends State<LoginScreen> {
             children: [
               Align(
                 alignment: AlignmentDirectional.centerEnd,
-                child: TextButton(
-                  // Choix de la langue avant la connexion (ensuite : onglet Profil).
-                  onPressed: () => AppSettings.locale.value = Locale(arabe ? 'fr' : 'ar'),
-                  child: Text(arabe ? 'Français' : 'العربية'),
+                // Choix de la langue avant la connexion (ensuite : onglet Profil).
+                child: PopupMenuButton<String>(
+                  initialValue: langue,
+                  onSelected: (code) => AppSettings.locale.value = Locale(code),
+                  itemBuilder: (_) => [
+                    for (final MapEntry(key: code, value: name) in AppSettings.languageNames.entries)
+                      PopupMenuItem(value: code, child: Text(name)),
+                  ],
+                  child: Padding(
+                    padding: const EdgeInsets.all(8),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Icon(Icons.language, size: 18, color: AppColors.primary),
+                        const SizedBox(width: 6),
+                        Text(AppSettings.languageNames[langue] ?? langue,
+                            style: const TextStyle(color: AppColors.primary, fontWeight: FontWeight.w600)),
+                      ],
+                    ),
+                  ),
                 ),
               ),
               Container(

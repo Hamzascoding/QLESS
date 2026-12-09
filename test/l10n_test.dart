@@ -1,8 +1,11 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:qless/core/l10n.dart';
+import 'package:qless/core/widgets/wait_badge.dart';
 
 void main() {
-  for (final code in ['fr', 'ar']) {
+  for (final code in ['fr', 'ar', 'en']) {
     group('Textes $code', () {
       final t = AppText.forCode(code);
 
@@ -23,6 +26,8 @@ void main() {
           t.help,
           t.feedback,
           t.signOut,
+          t.closed,
+          t.queueClosed,
         ]) {
           expect(s.trim(), isNotEmpty);
         }
@@ -49,6 +54,33 @@ void main() {
       });
     });
   }
+
+  test('chaque langue proposée a ses propres textes', () {
+    expect(AppSettings.supportedLocales.map((l) => l.languageCode).toSet(),
+        AppSettings.languageNames.keys.toSet());
+    final welcomes = AppSettings.languageNames.keys.map((c) => AppText.forCode(c).welcome).toSet();
+    expect(welcomes.length, AppSettings.languageNames.length);
+    expect(AppText.forCode('en').closed, 'Closed');
+    expect(AppText.forCode('xx').welcome, AppText.forCode('fr').welcome);
+  });
+
+  test('langue du téléphone : arabe et anglais reconnus, sinon français', () {
+    for (final (device, expected) in [('ar', 'ar'), ('en', 'en'), ('fr', 'fr'), ('de', 'fr')]) {
+      AppSettings.initFromDevice(Locale(device));
+      expect(AppSettings.locale.value.languageCode, expected);
+    }
+  });
+
+  testWidgets('file fermée : « Fermé » au lieu de « ~0 min »', (tester) async {
+    await tester.pumpWidget(MaterialApp(
+      locale: const Locale('fr'),
+      supportedLocales: AppSettings.supportedLocales,
+      localizationsDelegates: GlobalMaterialLocalizations.delegates,
+      home: const Scaffold(body: WaitBadge(minutes: 0, closed: true)),
+    ));
+    expect(find.text('Fermé'), findsOneWidget);
+    expect(find.text('~0 min'), findsNothing);
+  });
 
   test('le texte français de la notification « approche » est inchangé', () {
     final t = AppText.forCode('fr');

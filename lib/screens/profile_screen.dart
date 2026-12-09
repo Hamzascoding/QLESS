@@ -160,9 +160,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
           width: double.infinity,
           child: SegmentedButton<String>(
             showSelectedIcon: false,
-            segments: const [
-              ButtonSegment(value: 'fr', label: Text('Français')),
-              ButtonSegment(value: 'ar', label: Text('العربية')),
+            segments: [
+              for (final MapEntry(key: code, value: name) in AppSettings.languageNames.entries)
+                ButtonSegment(value: code, label: Text(name)),
             ],
             selected: {langue},
             onSelectionChanged: (s) => _run(() => _profile.setLanguage(s.first)),

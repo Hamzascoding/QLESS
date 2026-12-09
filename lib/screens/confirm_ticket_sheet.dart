@@ -48,6 +48,8 @@ class _ConfirmTicketSheetState extends State<ConfirmTicketSheet> {
   Widget build(BuildContext context) {
     final t = AppText.of(context);
     final s = widget.service;
+    final closed = !s.ouverte || !widget.establishment.ouvert;
+    final error = _error ?? (closed ? t.ticketError('queue-closed') : null);
     return Padding(
       padding: EdgeInsets.fromLTRB(20, 4, 20, 20 + MediaQuery.of(context).viewInsets.bottom),
       child: Column(
@@ -60,15 +62,18 @@ class _ConfirmTicketSheetState extends State<ConfirmTicketSheet> {
           Text('${widget.establishment.nom} · ${s.nom}',
               style: const TextStyle(color: AppColors.muted)),
           const SizedBox(height: 16),
-          _InfoRow(title: t.estimatedWait, subtitle: t.byCurrentQueue, value: t.minutes(s.attente)),
+          _InfoRow(
+              title: t.estimatedWait,
+              subtitle: t.byCurrentQueue,
+              value: closed ? t.closed : t.minutes(s.attente)),
           const SizedBox(height: 10),
-          _InfoRow(title: t.ahead, subtitle: t.peopleWaiting, value: '${s.enFile}'),
-          if (_error != null) ...[
+          _InfoRow(title: t.ahead, subtitle: t.peopleWaiting, value: closed ? '—' : '${s.enFile}'),
+          if (error != null) ...[
             const SizedBox(height: 12),
-            Text(_error!, style: const TextStyle(color: AppColors.danger, fontWeight: FontWeight.w600)),
+            Text(error, style: const TextStyle(color: AppColors.danger, fontWeight: FontWeight.w600)),
           ],
           const SizedBox(height: 18),
-          QButton(label: t.confirmTicket, loading: _loading, onPressed: _confirm),
+          QButton(label: t.confirmTicket, loading: _loading, onPressed: closed ? null : _confirm),
           const SizedBox(height: 10),
           QButton(
             label: t.cancel,

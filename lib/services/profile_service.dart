@@ -5,7 +5,7 @@ import 'package:flutter/material.dart';
 import '../core/l10n.dart';
 
 /// Profil et réglages du citoyen connecté, stockés dans users/{uid} :
-/// profil (nom), langue ('fr' | 'ar'), notifications (bool).
+/// profil (nom), langue ('fr' | 'ar' | 'en'), notifications (bool).
 /// Les avis sont stockés dans la collection feedback.
 class ProfileService {
   final _auth = FirebaseAuth.instance;
@@ -22,7 +22,7 @@ class ProfileService {
       final data = (await _me?.get())?.data();
       if (data == null) return;
       final langue = data['langue'];
-      if (langue == 'fr' || langue == 'ar') AppSettings.locale.value = Locale(langue as String);
+      if (AppSettings.languageNames.containsKey(langue)) AppSettings.locale.value = Locale(langue as String);
       AppSettings.notifications.value = data['notifications'] != false;
     } catch (e) {
       debugPrint('Réglages non chargés : $e');

@@ -57,6 +57,9 @@ class _EstablishmentScreenState extends State<EstablishmentScreen> {
           }
           if (!snapshot.hasData) return const Center(child: CircularProgressIndicator());
           final services = snapshot.data!;
+          // Une file est fermée si l'établissement l'est, ou si le guichet a fermé la file.
+          bool isOpen(ServiceStatus s) => e.ouvert && s.ouverte;
+          final selected = services.where((s) => s.id == _selectedId && isOpen(s));
 
           return ListView(
             padding: const EdgeInsets.all(16),
@@ -84,23 +87,26 @@ class _EstablishmentScreenState extends State<EstablishmentScreen> {
                 Padding(
                   padding: const EdgeInsets.only(bottom: 10),
                   child: QCard(
-                    selected: _selectedId == s.id,
-                    onTap: () => setState(() => _selectedId = s.id),
+                    selected: _selectedId == s.id && isOpen(s),
+                    onTap: isOpen(s) ? () => setState(() => _selectedId = s.id) : null,
                     child: Row(
                       children: [
                         Expanded(
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Text(s.nom, style: const TextStyle(fontWeight: FontWeight.w700)),
+                              Text(s.nom,
+                                  style: TextStyle(
+                                      fontWeight: FontWeight.w700,
+                                      color: isOpen(s) ? null : AppColors.muted)),
                               Text(
-                                t.peopleInQueue(s.enFile),
+                                isOpen(s) ? t.peopleInQueue(s.enFile) : t.queueClosed,
                                 style: const TextStyle(color: AppColors.muted, fontSize: 12),
                               ),
                             ],
                           ),
                         ),
-                        WaitBadge(minutes: s.attente),
+                        WaitBadge(minutes: s.attente, closed: !isOpen(s)),
                       ],
                     ),
                   ),
@@ -108,12 +114,8 @@ class _EstablishmentScreenState extends State<EstablishmentScreen> {
               const SizedBox(height: 8),
               QButton(
                 label: t.takeTicket,
-                onPressed: (_selectedId == null || !e.ouvert)
-                    ? null
-                    : () {
-                        final selected = services.where((s) => s.id == _selectedId);
-                        if (selected.isNotEmpty) _confirm(e, selected.first);
-                      },
+                // Désactivé tant qu'aucune file ouverte n'est choisie (une file peut fermer en direct).
+                onPressed: selected.isEmpty ? null : () => _confirm(e, selected.first),
               ),
               if (!e.ouvert)
                 Padding(

@@ -1,18 +1,22 @@
 import 'package:flutter/material.dart';
 
 /// Réglages de l'application partagés par tous les écrans :
-/// langue (fr / ar) et notifications. Mémorisés dans users/{uid} (voir UserSettingsService).
+/// langue (fr / ar / en) et notifications. Mémorisés dans users/{uid} (voir UserSettingsService).
 class AppSettings {
-  static const supportedLocales = [Locale('fr'), Locale('ar')];
+  static const supportedLocales = [Locale('fr'), Locale('ar'), Locale('en')];
 
-  /// Langue affichée. Avant la connexion : langue du téléphone si arabe, sinon français.
+  /// Nom de chaque langue, écrit dans cette langue (sélecteurs de langue).
+  static const languageNames = {'fr': 'Français', 'ar': 'العربية', 'en': 'English'};
+
+  /// Langue affichée. Avant la connexion : langue du téléphone si arabe ou anglais, sinon français.
   static final locale = ValueNotifier<Locale>(const Locale('fr'));
 
   /// Notifications « votre tour » activées.
   static final notifications = ValueNotifier<bool>(true);
 
   static void initFromDevice(Locale device) {
-    locale.value = Locale(device.languageCode == 'ar' ? 'ar' : 'fr');
+    final code = device.languageCode;
+    locale.value = Locale(languageNames.containsKey(code) ? code : 'fr');
   }
 }
 
@@ -21,7 +25,11 @@ abstract class AppText {
   const AppText();
 
   static AppText of(BuildContext context) => forCode(Localizations.localeOf(context).languageCode);
-  static AppText forCode(String code) => code == 'ar' ? const _Ar() : const _Fr();
+  static AppText forCode(String code) => switch (code) {
+        'ar' => const _Ar(),
+        'en' => const _En(),
+        _ => const _Fr(),
+      };
 
   /// Pour le code sans contexte (notifications).
   static AppText get current => forCode(AppSettings.locale.value.languageCode);
@@ -68,6 +76,7 @@ abstract class AppText {
   String get errLoadServices;
   String get noService;
   String peopleInQueue(int n);
+  String get queueClosed;
   String get takeTicket;
   String get establishmentClosed;
   String get confirmTitle;
@@ -194,6 +203,7 @@ class _Fr extends AppText {
   @override String get errLoadServices => 'Impossible de charger les services.';
   @override String get noService => 'Aucun service disponible.';
   @override String peopleInQueue(int n) => '$n personne${n > 1 ? 's' : ''} en file';
+  @override String get queueClosed => 'File fermée pour le moment';
   @override String get takeTicket => 'Prendre un ticket';
   @override String get establishmentClosed => 'Cet établissement est fermé.';
   @override String get confirmTitle => 'Confirmer votre ticket';
@@ -357,6 +367,7 @@ class _Ar extends AppText {
         <= 10 => '$n أشخاص في الانتظار',
         _ => '$n شخصًا في الانتظار',
       };
+  @override String get queueClosed => 'الطابور مغلق حاليًا';
   @override String get takeTicket => 'احصل على تذكرة';
   @override String get establishmentClosed => 'هذه المؤسسة مغلقة.';
   @override String get confirmTitle => 'تأكيد تذكرتك';
@@ -456,4 +467,162 @@ class _Ar extends AppText {
   @override String get feedbackThanks => 'شكرًا على ملاحظاتك!';
   @override String get signOut => 'تسجيل الخروج';
   @override String get close => 'إغلاق';
+}
+
+
+class _En extends AppText {
+  const _En();
+
+  @override String get welcome => 'Welcome to QLESS';
+  @override String get loginSubtitle => 'Get your ticket without going there.';
+  @override String get registerSubtitle => 'Create your citizen account.';
+  @override String get nameLabel => 'Name';
+  @override String get emailLabel => 'Email';
+  @override String get passwordLabel => 'Password';
+  @override String get createAccount => 'Create my account';
+  @override String get signIn => 'Sign in';
+  @override String get haveAccount => 'Already have an account? Sign in';
+  @override String get noAccount => 'No account? Create one';
+  @override String get errName => 'Enter your name.';
+  @override String get errEmail => 'Invalid email address.';
+  @override String get errPasswordShort => 'Password too short (at least 6 characters).';
+  @override String get errGeneric => 'Something went wrong. Try again.';
+  @override
+  String authMessage(String code) => switch (code) {
+        'invalid-credential' || 'wrong-password' || 'user-not-found' =>
+          'Incorrect password. Try again or create an account.',
+        'invalid-email' => 'Invalid email address.',
+        'email-already-in-use' => 'An account already exists with this email.',
+        'weak-password' => 'Password too short (at least 6 characters).',
+        'network-request-failed' => 'No internet connection. Try again.',
+        'too-many-requests' => 'Too many attempts. Please wait a moment.',
+        _ => 'Something went wrong ($code).',
+      };
+
+  @override String get navHome => 'Home';
+  @override String get navTickets => 'My tickets';
+  @override String get navProfile => 'Profile';
+
+  @override String hello(String name) => 'Hello, $name';
+  @override String get defaultName => 'citizen';
+  @override String activeTicket(String label, String service) => 'Ticket $label · $service';
+  @override String get searchHint => 'Search for an establishment';
+  @override String get categoryAll => 'All';
+  @override
+  String category(String value) => switch (value) {
+        'Mairie' => 'Town hall',
+        'Poste' => 'Post office',
+        'Santé' => 'Health',
+        _ => value,
+      };
+  @override String get errLoadEstablishments => 'Could not load establishments.';
+  @override String get noEstablishmentFound => 'No establishment found.';
+  @override String get noEstablishments => 'No establishments yet.';
+  @override String get seedDemo => 'Add demo data';
+  @override String error(Object e) => 'Error: $e';
+  @override String get open => 'Open';
+  @override String get closed => 'Closed';
+
+  @override String get servicesAvailable => 'Available services';
+  @override String get errLoadServices => 'Could not load services.';
+  @override String get noService => 'No service available.';
+  @override String peopleInQueue(int n) => '$n ${n == 1 ? 'person' : 'people'} in queue';
+  @override String get queueClosed => 'Queue closed for now';
+  @override String get takeTicket => 'Take a ticket';
+  @override String get establishmentClosed => 'This establishment is closed.';
+  @override String get confirmTitle => 'Confirm your ticket';
+  @override String get estimatedWait => 'Estimated wait';
+  @override String get byCurrentQueue => 'Based on the current queue';
+  @override String get ahead => 'Ahead of you';
+  @override String get peopleWaiting => 'People waiting';
+  @override String get confirmTicket => 'Confirm ticket';
+  @override String get cancel => 'Cancel';
+  @override String get errCreateTicket => 'Could not create the ticket. Try again.';
+  @override String minutes(int n) => '~$n min';
+  @override
+  String ticketError(String code) => switch (code) {
+        'not-signed-in' => 'You must be signed in.',
+        'queue-closed' => 'This queue is closed for now.',
+        'already-active' => 'You already have an active ticket for this service.',
+        'not-found' => 'Ticket not found.',
+        'not-owner' => 'This ticket is not yours.',
+        'cannot-cancel' => 'This ticket can no longer be cancelled.',
+        _ => 'Something went wrong. Try again.',
+      };
+
+  @override String get myTicket => 'My ticket';
+  @override String get errLoadTicket => 'Could not load the ticket.';
+  @override String get position => 'Position';
+  @override String get wait => 'Wait';
+  @override String get nowServing => 'Now serving';
+  @override String get queueProgress => 'Queue progress';
+  @override String get realtime => 'Updated in real time';
+  @override String get cancelMyTicket => 'Cancel my ticket';
+  @override String get ticketCancelled => 'This ticket was cancelled.';
+  @override String get ticketDone => 'This ticket is complete.';
+  @override String get ticketAbsent => 'You were absent when called. Take a new ticket if needed.';
+  @override String inService(String? guichet) => 'You are being served${guichet == null ? '' : ' at $guichet'}.';
+  @override String get cancelTitle => 'Cancel the ticket?';
+  @override String cancelBody(String label) => 'Ticket $label will be cancelled and you will lose your place.';
+  @override String get no => 'No';
+  @override String get yesCancel => 'Yes, cancel';
+  @override String get noConnection => 'No connection. Try again.';
+  @override String get yourTurn => 'It\'s your turn!';
+  @override String get turnSoon => 'Your turn is coming up';
+  @override String goToCounter(String label, String? guichet) =>
+      'Ticket $label: go to ${guichet ?? 'the counter'}.';
+  @override
+  String notifPeopleBefore(int n) => n <= 0
+      ? 'You are next. Go to the counter.'
+      : 'Only $n ${n == 1 ? 'person' : 'people'} ahead of you.';
+  @override
+  String peopleBefore(int n) => n <= 0
+      ? 'You are next. Go to the counter.'
+      : 'Only $n ${n == 1 ? 'person' : 'people'} ahead of you. Head to the counter soon.';
+
+  @override String get tabCurrent => 'Current';
+  @override String get tabHistory => 'History';
+  @override String get errLoadTickets => 'Could not load your tickets.';
+  @override String get noCurrent => 'No current tickets.';
+  @override String get noHistory => 'No tickets in history.';
+  @override String get justNow => 'Just now';
+
+  @override String get statusWaiting => 'Waiting';
+  @override String get statusCalled => 'Called';
+  @override String get statusInService => 'Being served';
+  @override String get statusDone => 'Done';
+  @override String get statusCancelled => 'Cancelled';
+  @override String get statusAbsent => 'Absent';
+
+  @override String get account => 'Account';
+  @override String get settings => 'Settings';
+  @override String get support => 'Support';
+  @override String get editName => 'Edit name';
+  @override String get save => 'Save';
+  @override String get nameSaved => 'Name saved.';
+  @override String get language => 'Language';
+  @override String get notifications => 'Notifications';
+  @override String get notificationsHint => 'Alert when your turn is near or has come.';
+  @override String get changePassword => 'Change password';
+  @override String resetSent(String email) => 'A password reset email was sent to $email.';
+  @override String get help => 'Help';
+  @override
+  List<(String, String)> get helpItems => const [
+        ('How do I take a ticket?',
+            'Choose an establishment, select a service, tap "Take a ticket" and confirm.'),
+        ('How is the wait calculated?',
+            'Number of people ahead of you × the service\'s average time. It is an estimate.'),
+        ('When am I notified?',
+            'When 3 or fewer people are ahead of you, then when a counter calls you. The app must be open or in the background.'),
+        ('Can I cancel?',
+            'Yes, while the ticket is waiting: open "My ticket" then "Cancel my ticket".'),
+        ('What if I am absent when called?',
+            'The counter may mark your ticket "Absent". Then take a new ticket.'),
+      ];
+  @override String get feedback => 'Give feedback';
+  @override String get feedbackHint => 'Your message…';
+  @override String get send => 'Send';
+  @override String get feedbackThanks => 'Thanks for your feedback!';
+  @override String get signOut => 'Sign out';
+  @override String get close => 'Close';
 }
