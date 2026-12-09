@@ -56,7 +56,10 @@ service cloud.firestore {
       }
 
       match /guichets/{guichetId} {
-        allow read, create, update: if isAgentOf(estId);
+        // Lecture par tout utilisateur connecté : l'application citoyen affiche
+        // un service « Fermé » quand aucun guichet ouvert ne le traite.
+        allow read: if signedIn();
+        allow create, update: if isAgentOf(estId);
         allow delete: if false;
       }
 

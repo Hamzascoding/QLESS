@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:qless/models/establishment.dart';
 import 'package:qless/models/ticket.dart';
 import 'package:qless/models/ticket_view.dart';
+import 'package:qless/services/establishment_repository.dart';
 import 'package:qless/services/ticket_repository.dart';
 
 Ticket _ticket({int numero = 5, String statut = TicketStatus.enAttente, int positionInitiale = 4}) => Ticket(
@@ -90,5 +91,16 @@ void main() {
       expect(TicketRepository.jourUtc(DateTime.utc(2026, 12, 6, 23, 59)), 20261206);
       expect(TicketRepository.jourUtc(DateTime.utc(2027, 1, 2)), 20270102);
     });
+  });
+
+  test('service ouvert seulement si un guichet libre ou occupé le traite', () {
+    final ouverts = EstablishmentRepository.servicesOuverts([
+      {'etat': 'libre', 'serviceIds': ['a']},
+      {'etat': 'occupe', 'serviceIds': ['b']},
+      {'etat': 'ferme', 'serviceIds': ['c']},
+      {'serviceIds': ['d']}, // sans état : fermé
+    ]);
+    expect(ouverts, {'a', 'b'});
+    expect(EstablishmentRepository.servicesOuverts([]), isEmpty);
   });
 }
