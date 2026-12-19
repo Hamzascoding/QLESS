@@ -32,6 +32,17 @@ service cloud.firestore {
       return request.resource.data.diff(resource.data).affectedKeys().hasOnly(keys);
     }
 
+    // Champs écrits par l'application guichet (les agents ne peuvent rien modifier d'autre).
+    function guichetFields() {
+      return ['nom', 'numero', 'serviceIds', 'etat', 'agentUid', 'ticketEnCoursId', 'externalId', 'majLe'];
+    }
+    function queueAgentFields() {
+      return ['etat', 'ticketEnCours', 'dernierNumero', 'attente', 'actifs'];
+    }
+    function ticketAgentFields() {
+      return ['statut', 'appeleLe', 'guichetId', 'guichetNom', 'debutServiceLe', 'termineLe'];
+    }
+
     // ---------- Profils ----------
     match /users/{uid} {
       allow read: if signedIn() && request.auth.uid == uid;
@@ -59,7 +70,13 @@ service cloud.firestore {
         // Lecture par tout utilisateur connecté : l'application citoyen affiche
         // un service « Fermé » quand aucun guichet ouvert ne le traite.
         allow read: if signedIn();
-        allow create, update: if isAgentOf(estId);
+        // Création : détection des guichets. Mise à jour : ouverture, fermeture, appel, clôture.
+        allow create: if isAgentOf(estId)
+          && request.resource.data.keys().hasOnly(guichetFields())
+          && request.resource.data.etat in ['libre', 'occupe', 'ferme'];
+        allow update: if isAgentOf(estId)
+          && onlyChanged(['etat', 'agentUid', 'ticketEnCoursId', 'majLe'])
+          && request.resource.data.etat in ['libre', 'occupe', 'ferme'];
         allow delete: if false;
       }
 
@@ -81,7 +98,10 @@ service cloud.firestore {
         }
 
         // Agent de l'établissement : appel, clôture, ouverture/fermeture, resynchronisation.
-        allow create, update: if isAgentOf(estId);
+        allow create: if isAgentOf(estId)
+          && request.resource.data.keys().hasOnly(queueAgentFields());
+        allow update: if isAgentOf(estId)
+          && onlyChanged(queueAgentFields());
 
         // Citoyen : file inexistante, création par son premier ticket.
         allow create: if signedIn()
@@ -131,9 +151,11 @@ service cloud.firestore {
         && (resource.data.utilisateur == request.auth.uid || isAgentOf(resource.data.etablissementId));
 
       // Création par le citoyen, dans la même transaction que la file (numéro réservé).
+      // L'heure de création est celle du serveur : personne ne peut se placer plus tôt dans la file.
       allow create: if signedIn()
         && request.resource.data.utilisateur == request.auth.uid
         && request.resource.data.statut == 'en_attente'
+        && request.resource.data.heureCreation == request.time
         && getAfter(/databases/$(database)/documents/establishments/$(request.resource.data.etablissementId)/queues/$(request.resource.data.serviceId)).data.dernierNumero
              == request.resource.data.numero;
 
@@ -144,10 +166,10 @@ service cloud.firestore {
         && request.resource.data.statut == 'annule'
         && onlyChanged(['statut', 'annuleLe']);
 
-      // Agent de l'établissement : appel, clôture.
+      // Agent de l'établissement : appel, début de service, clôture, absence (statut et horodatages seulement).
       allow update: if isAgentOf(resource.data.etablissementId)
-        && request.resource.data.etablissementId == resource.data.etablissementId
-        && request.resource.data.utilisateur == resource.data.utilisateur;
+        && onlyChanged(ticketAgentFields())
+        && request.resource.data.statut in ['en_attente', 'appele', 'en_service', 'termine', 'absent'];
 
       allow delete: if false;
     }
