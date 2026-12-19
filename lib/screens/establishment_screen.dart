@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../core/app_colors.dart';
 import '../core/l10n.dart';
 import '../core/widgets/q_button.dart';
+import '../core/widgets/establishment_map.dart';
 import '../core/widgets/q_card.dart';
 import '../core/widgets/status_pill.dart';
 import '../core/widgets/wait_badge.dart';
@@ -95,19 +96,29 @@ class _EstablishmentScreenState extends State<EstablishmentScreen> {
             return ListView(
               padding: const EdgeInsets.all(16),
               children: [
-                Container(
-                  height: 120,
-                  decoration: BoxDecoration(
-                    color: AppColors.primaryLight,
-                    borderRadius: BorderRadius.circular(14),
-                  ),
-                  child: const Icon(Icons.apartment, size: 44, color: AppColors.primary),
-                ),
-                const SizedBox(height: 10),
-                Text(
-                  '${openCount > 0 ? t.open : t.closed} · ${_servicesSummary(t, openCount, services.length)}'
-                  ' · ${e.horaires} · ${e.adresse}',
-                  style: const TextStyle(color: AppColors.muted, fontSize: 13),
+                // Petite carte + adresse + « Itinéraire », puis une ligne : ouvert/fermé et horaires.
+                EstablishmentMap(establishment: e),
+                const SizedBox(height: 6),
+                Row(
+                  children: [
+                    Icon(openCount > 0 ? Icons.check_circle : Icons.cancel,
+                        size: 16, color: openCount > 0 ? AppColors.successDark : AppColors.danger),
+                    const SizedBox(width: 6),
+                    Expanded(
+                      child: Text(
+                        [
+                          openCount > 0 ? t.open : t.closed,
+                          _servicesSummary(t, openCount, services.length),
+                          if (e.horaires.isNotEmpty) e.horaires,
+                        ].join(' · '),
+                        style: TextStyle(
+                          color: openCount > 0 ? AppColors.successDark : AppColors.danger,
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
                 const SizedBox(height: 18),
                 Text(t.servicesAvailable,

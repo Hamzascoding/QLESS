@@ -83,6 +83,9 @@ abstract class AppText {
   /// Le citoyen a déjà un ticket actif dans ce service.
   String ticketHere(String label);
   String get seeMyTicket;
+  String get directions;
+  String mapOf(String name);
+  String get errOpenMaps;
   String get takeTicket;
   String get confirmTitle;
   String get estimatedWait;
@@ -213,6 +216,9 @@ class _Fr extends AppText {
   @override String get noServiceOpen => 'Aucun service ouvert';
   @override String ticketHere(String label) => 'Vous avez un ticket ici : $label';
   @override String get seeMyTicket => 'Voir mon ticket';
+  @override String get directions => 'Itinéraire';
+  @override String mapOf(String name) => 'Carte : $name';
+  @override String get errOpenMaps => 'Impossible d\'ouvrir la carte.';
   @override String get takeTicket => 'Prendre un ticket';
   @override String get confirmTitle => 'Confirmer votre ticket';
   @override String get estimatedWait => 'Attente estimée';
@@ -379,6 +385,9 @@ class _Ar extends AppText {
   @override String get noServiceOpen => 'لا توجد خدمة مفتوحة';
   @override String ticketHere(String label) => 'لديك تذكرة هنا: $label';
   @override String get seeMyTicket => 'عرض تذكرتي';
+  @override String get directions => 'الاتجاهات';
+  @override String mapOf(String name) => 'خريطة: $name';
+  @override String get errOpenMaps => 'تعذّر فتح الخريطة.';
   @override String get takeTicket => 'احصل على تذكرة';
   @override String get confirmTitle => 'تأكيد تذكرتك';
   @override String get estimatedWait => 'مدة الانتظار المقدّرة';
@@ -542,6 +551,9 @@ class _En extends AppText {
   @override String get noServiceOpen => 'No service open';
   @override String ticketHere(String label) => 'You have a ticket here: $label';
   @override String get seeMyTicket => 'See my ticket';
+  @override String get directions => 'Directions';
+  @override String mapOf(String name) => 'Map: $name';
+  @override String get errOpenMaps => 'Could not open the map.';
   @override String get takeTicket => 'Take a ticket';
   @override String get confirmTitle => 'Confirm your ticket';
   @override String get estimatedWait => 'Estimated wait';

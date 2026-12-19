@@ -12,6 +12,8 @@ class Establishment {
     required this.categorie,
     required this.adresse,
     required this.horaires,
+    this.latitude,
+    this.longitude,
   });
 
   final String id;
@@ -19,6 +21,18 @@ class Establishment {
   final String categorie;
   final String adresse;
   final String horaires;
+
+  /// Coordonnées (champ `position`, GeoPoint) : null si l'établissement n'est pas encore placé.
+  final double? latitude;
+  final double? longitude;
+
+  /// Lien « Itinéraire » : coordonnées si connues, sinon recherche du nom et de l'adresse.
+  Uri get itineraireUri {
+    final query = (latitude != null && longitude != null)
+        ? '$latitude,$longitude'
+        : [nom, adresse].where((s) => s.trim().isNotEmpty).join(', ');
+    return Uri.https('www.google.com', '/maps/search/', {'api': '1', 'query': query});
+  }
   // L'ancien champ fixe `ouvert` n'est plus lu : un établissement est ouvert
   // quand au moins un de ses services l'est (voir ServiceStatus.compterOuverts).
 
@@ -54,6 +68,8 @@ class Establishment {
       categorie: lireTexte(m['categorie']),
       adresse: lireTexte(m['adresse']),
       horaires: lireTexte(m['horaires']),
+      latitude: m['position'] is GeoPoint ? (m['position'] as GeoPoint).latitude : null,
+      longitude: m['position'] is GeoPoint ? (m['position'] as GeoPoint).longitude : null,
     );
   }
 }

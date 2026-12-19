@@ -151,4 +151,17 @@ void main() {
       expect(Establishment.parCategorie([]), isEmpty);
     });
   });
+  group('Itinéraire', () {
+    test('coordonnées connues : lien vers le point', () {
+      const e = Establishment(
+          id: 'x', nom: 'Poste', categorie: 'Poste', adresse: 'Rue X, Tunis', horaires: '',
+          latitude: 36.8, longitude: 10.18);
+      expect(e.itineraireUri.toString(), 'https://www.google.com/maps/search/?api=1&query=36.8%2C10.18');
+    });
+
+    test('sans coordonnées : recherche du nom et de l\'adresse', () {
+      const e = Establishment(id: 'x', nom: 'Mairie de Tunis', categorie: '', adresse: 'Kasbah, Tunis', horaires: '');
+      expect(e.itineraireUri.queryParameters['query'], 'Mairie de Tunis, Kasbah, Tunis');
+    });
+  });
 }
