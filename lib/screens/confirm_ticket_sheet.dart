@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../core/app_colors.dart';
@@ -10,10 +12,13 @@ import '../services/ticket_repository.dart';
 /// Feuille de confirmation : attente estimée, personnes devant soi, puis création du ticket.
 /// Se ferme en renvoyant le ticket créé, ou null si le citoyen annule.
 class ConfirmTicketSheet extends StatefulWidget {
-  const ConfirmTicketSheet({super.key, required this.establishment, required this.service});
+  const ConfirmTicketSheet({super.key, required this.establishment, required this.service, this.updates});
 
   final Establishment establishment;
   final ServiceStatus service;
+
+  /// État des services en direct : attente et personnes devant soi restent à jour pendant que la feuille est ouverte.
+  final Stream<List<ServiceStatus>>? updates;
 
   @override
   State<ConfirmTicketSheet> createState() => _ConfirmTicketSheetState();
@@ -22,6 +27,23 @@ class ConfirmTicketSheet extends StatefulWidget {
 class _ConfirmTicketSheetState extends State<ConfirmTicketSheet> {
   bool _loading = false;
   String? _error;
+  late ServiceStatus _service = widget.service;
+  StreamSubscription<List<ServiceStatus>>? _sub;
+
+  @override
+  void initState() {
+    super.initState();
+    _sub = widget.updates?.listen((list) {
+      final s = list.where((x) => x.id == widget.service.id);
+      if (s.isNotEmpty && mounted) setState(() => _service = s.first);
+    }, onError: (_) {});
+  }
+
+  @override
+  void dispose() {
+    _sub?.cancel();
+    super.dispose();
+  }
 
   Future<void> _confirm() async {
     final t = AppText.of(context);
@@ -32,7 +54,7 @@ class _ConfirmTicketSheetState extends State<ConfirmTicketSheet> {
     try {
       final ticket = await TicketRepository().createTicket(
         establishment: widget.establishment,
-        service: widget.service,
+        service: _service,
       );
       if (mounted) Navigator.of(context).pop<Ticket>(ticket);
     } on TicketException catch (e) {
@@ -47,8 +69,8 @@ class _ConfirmTicketSheetState extends State<ConfirmTicketSheet> {
   @override
   Widget build(BuildContext context) {
     final t = AppText.of(context);
-    final s = widget.service;
-    final closed = !s.ouverte || !widget.establishment.ouvert;
+    final s = _service;
+    final closed = !s.ouverte;
     final error = _error ?? (closed ? t.ticketError('queue-closed') : null);
     return Padding(
       padding: EdgeInsets.fromLTRB(20, 4, 20, 20 + MediaQuery.of(context).viewInsets.bottom),

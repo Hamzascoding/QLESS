@@ -22,7 +22,7 @@ class ProfileService {
       final data = (await _me?.get())?.data();
       if (data == null) return;
       final langue = data['langue'];
-      if (AppSettings.languageNames.containsKey(langue)) AppSettings.locale.value = Locale(langue as String);
+      if (langue is String && AppSettings.languageNames.containsKey(langue)) AppSettings.locale.value = Locale(langue);
       AppSettings.notifications.value = data['notifications'] != false;
     } catch (e) {
       debugPrint('Réglages non chargés : $e');

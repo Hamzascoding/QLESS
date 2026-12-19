@@ -4,6 +4,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 
+import '../core/firestore_read.dart';
 import '../core/l10n.dart';
 import '../models/ticket.dart';
 import '../models/ticket_view.dart';
@@ -114,7 +115,7 @@ class TurnNotifier {
   void _onQueue(String ticketId, Map<String, dynamic>? q) {
     final t = _tickets[ticketId];
     if (t == null) return;
-    final attente = (q?['attente'] as List?)?.whereType<num>().map((n) => n.toInt()).toList() ?? <int>[];
+    final attente = lireEntiers(q?['attente']);
     final view = TicketView(ticket: t, ticketEnCours: 0, tempsMoyen: 0, attente: attente);
     if (view.approche) {
       final tx = AppText.current;

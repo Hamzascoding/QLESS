@@ -2,6 +2,8 @@ import 'dart:math';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 
+import '../core/firestore_read.dart';
+
 /// Un établissement (mairie, poste, hôpital...).
 class Establishment {
   const Establishment({
@@ -10,7 +12,6 @@ class Establishment {
     required this.categorie,
     required this.adresse,
     required this.horaires,
-    required this.ouvert,
   });
 
   final String id;
@@ -18,7 +19,8 @@ class Establishment {
   final String categorie;
   final String adresse;
   final String horaires;
-  final bool ouvert;
+  // L'ancien champ fixe `ouvert` n'est plus lu : un établissement est ouvert
+  // quand au moins un de ses services l'est (voir ServiceStatus.compterOuverts).
 
   /// Ordre d'affichage des catégories connues ; les autres suivent par ordre alphabétique,
   /// et les établissements sans catégorie viennent en dernier (groupe « Autres », clé '').
@@ -48,11 +50,10 @@ class Establishment {
     final m = d.data() ?? {};
     return Establishment(
       id: d.id,
-      nom: (m['nom'] ?? '') as String,
-      categorie: (m['categorie'] ?? '') as String,
-      adresse: (m['adresse'] ?? '') as String,
-      horaires: (m['horaires'] ?? '') as String,
-      ouvert: (m['ouvert'] ?? true) as bool,
+      nom: lireTexte(m['nom']),
+      categorie: lireTexte(m['categorie']),
+      adresse: lireTexte(m['adresse']),
+      horaires: lireTexte(m['horaires']),
     );
   }
 }

@@ -12,14 +12,15 @@ class WaitBadge extends StatelessWidget {
 
   Color get _color {
     if (closed) return AppColors.muted;
-    if (minutes <= 15) return AppColors.success;
-    if (minutes <= 30) return AppColors.accent;
+    if (minutes <= 15) return AppColors.successDark;
+    if (minutes <= 30) return AppColors.accentDark;
     return AppColors.danger;
   }
 
   @override
   Widget build(BuildContext context) {
     final color = _color;
+    // Lu en entier par le lecteur d'écran (« Fermé » ou « ~25 min ») : la couleur n'est pas la seule information.
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
       decoration: BoxDecoration(

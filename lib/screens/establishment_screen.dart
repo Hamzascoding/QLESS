@@ -28,8 +28,9 @@ String _servicesSummary(AppText t, int open, int total) =>
     open == 0 ? t.noServiceOpen : t.servicesOpen(open, total);
 
 class _EstablishmentScreenState extends State<EstablishmentScreen> {
+  // Diffusé : la feuille de confirmation suit aussi la file en direct (#12).
   late final Stream<List<ServiceStatus>> _stream =
-      EstablishmentRepository().serviceStatuses(widget.establishment.id);
+      EstablishmentRepository().serviceStatuses(widget.establishment.id).asBroadcastStream();
 
   // Tickets du citoyen, en direct : un service où il a déjà un ticket actif est signalé.
   late final Stream<List<Ticket>> _myTickets = TicketRepository().myTickets();
@@ -57,7 +58,7 @@ class _EstablishmentScreenState extends State<EstablishmentScreen> {
       isScrollControlled: true,
       showDragHandle: true,
       backgroundColor: Colors.white,
-      builder: (_) => ConfirmTicketSheet(establishment: e, service: s),
+      builder: (_) => ConfirmTicketSheet(establishment: e, service: s, updates: _stream),
     );
     if (ticket == null || !mounted) return;
     nav.popUntil((r) => r.isFirst);
@@ -82,7 +83,8 @@ class _EstablishmentScreenState extends State<EstablishmentScreen> {
             if (!snapshot.hasData) return const Center(child: CircularProgressIndicator());
             final services = snapshot.data!;
             // Une file est fermée si l'établissement l'est, ou si le guichet a fermé la file.
-            bool isOpen(ServiceStatus s) => e.ouvert && s.ouverte;
+            bool isOpen(ServiceStatus s) => s.ouverte;
+            final openCount = services.where(isOpen).length;
             final mine = mySnap.data ?? const <Ticket>[];
             Ticket? myTicket(ServiceStatus s) => Ticket.actifPour(mine, e.id, s.id);
             // Un service où le citoyen a un ticket reste sélectionnable même fermé (pour l'annuler).
@@ -103,7 +105,7 @@ class _EstablishmentScreenState extends State<EstablishmentScreen> {
                 ),
                 const SizedBox(height: 10),
                 Text(
-                  '${e.ouvert ? t.open : t.closed} · ${_servicesSummary(t, services.where(isOpen).length, services.length)}'
+                  '${openCount > 0 ? t.open : t.closed} · ${_servicesSummary(t, openCount, services.length)}'
                   ' · ${e.horaires} · ${e.adresse}',
                   style: const TextStyle(color: AppColors.muted, fontSize: 13),
                 ),
@@ -151,7 +153,7 @@ class _EstablishmentScreenState extends State<EstablishmentScreen> {
                                     Text(
                                       isOpen(s) ? t.open : t.queueClosed,
                                       style: TextStyle(
-                                        color: isOpen(s) ? AppColors.success : AppColors.danger,
+                                        color: isOpen(s) ? AppColors.successDark : AppColors.danger,
                                         fontSize: 12,
                                         fontWeight: FontWeight.w700,
                                       ),
@@ -196,12 +198,6 @@ class _EstablishmentScreenState extends State<EstablishmentScreen> {
                     label: t.takeTicket,
                     // Désactivé tant qu'aucune file ouverte n'est choisie (une file peut fermer en direct).
                     onPressed: selected.isEmpty || !isOpen(selected.first) ? null : () => _confirm(e, selected.first),
-                  ),
-                if (!e.ouvert)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 8),
-                    child: Text(t.establishmentClosed,
-                        textAlign: TextAlign.center, style: const TextStyle(color: AppColors.danger)),
                   ),
               ],
             );

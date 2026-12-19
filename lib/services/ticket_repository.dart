@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 
+import '../core/firestore_read.dart';
 import '../models/establishment.dart';
 import '../models/ticket.dart';
 import '../models/ticket_view.dart';
@@ -45,8 +46,8 @@ class TicketRepository {
       }
       final attente = _ints(data['attente']);
       // Nouveau jour et file vide : la numérotation repart de 1.
-      final nouveauJour = attente.isEmpty && (data['jour'] as num?)?.toInt() != today;
-      final suivant = nouveauJour ? 1 : ((data['dernierNumero'] as num?)?.toInt() ?? 0) + 1;
+      final nouveauJour = attente.isEmpty && lireEntier(data['jour']) != today;
+      final suivant = nouveauJour ? 1 : lireEntier(data['dernierNumero']) + 1;
       final positionInitiale = attente.length + 1;
 
       // Seuls ces champs changent : les règles de sécurité le vérifient.
@@ -109,7 +110,7 @@ class TicketRepository {
         var ticket = Ticket.fromDoc(first);
         final base = _db.collection('establishments').doc(ticket.etablissementId);
         final service = await base.collection('services').doc(ticket.serviceId).get();
-        final tempsMoyen = (service.data()?['tempsMoyen'] as num?)?.toInt() ?? 5;
+        final tempsMoyen = lireEntier(service.data()?['tempsMoyen'], 5);
         var enCours = 0;
         var attente = <int>[];
 
@@ -124,7 +125,7 @@ class TicketRepository {
           }
         }, onError: controller.addError);
         subQueue = base.collection('queues').doc(ticket.serviceId).snapshots().listen((d) {
-          enCours = (d.data()?['ticketEnCours'] as num?)?.toInt() ?? 0;
+          enCours = lireEntier(d.data()?['ticketEnCours']);
           attente = _ints(d.data()?['attente']);
           emit();
         }, onError: controller.addError);
@@ -163,7 +164,7 @@ class TicketRepository {
       if (m['statut'] != TicketStatus.enAttente) {
         throw TicketException('cannot-cancel');
       }
-      final queueRef = _queue(m['etablissementId'] as String, m['serviceId'] as String);
+      final queueRef = _queue(lireTexte(m['etablissementId']), lireTexte(m['serviceId']));
       tx.update(ref, {'statut': TicketStatus.annule, 'annuleLe': FieldValue.serverTimestamp()});
       // derniereAnnulation : les règles vérifient que le numéro retiré est celui de CE ticket.
       tx.update(queueRef, {

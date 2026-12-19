@@ -132,7 +132,7 @@ void main() {
 
   group('Établissements par catégorie', () {
     Establishment est(String nom, String cat) =>
-        Establishment(id: nom, nom: nom, categorie: cat, adresse: '', horaires: '', ouvert: true);
+        Establishment(id: nom, nom: nom, categorie: cat, adresse: '', horaires: '');
 
     test('catégories connues d\'abord, puis les autres, puis sans catégorie', () {
       final g = Establishment.parCategorie([

@@ -1,14 +1,11 @@
 import 'package:firebase_auth/firebase_auth.dart';
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import '../core/app_colors.dart';
 import '../core/l10n.dart';
-import '../core/widgets/q_button.dart';
 import '../core/widgets/q_card.dart';
 import '../models/establishment.dart';
 import '../services/establishment_repository.dart';
-import '../services/seed_service.dart';
 import 'establishment_screen.dart';
 import '../models/ticket.dart';
 import '../services/ticket_repository.dart';
@@ -32,26 +29,15 @@ class _HomeScreenState extends State<HomeScreen> {
 
   String _query = '';
   String _category = '';
-  bool _seeding = false;
-
-  Future<void> _seed() async {
-    setState(() => _seeding = true);
-    try {
-      await SeedService().seedDemo();
-    } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(AppText.of(context).error(e))));
-      }
-    } finally {
-      if (mounted) setState(() => _seeding = false);
-    }
-  }
 
   List<Establishment> _filter(List<Establishment> all) {
     final q = _query.trim().toLowerCase();
     return all.where((e) {
       final okCategory = _category.isEmpty || e.categorie == _category;
-      final okQuery = q.isEmpty || e.nom.toLowerCase().contains(q) || e.categorie.toLowerCase().contains(q);
+      final okQuery = q.isEmpty ||
+          e.nom.toLowerCase().contains(q) ||
+          e.categorie.toLowerCase().contains(q) ||
+          e.adresse.toLowerCase().contains(q);
       return okCategory && okQuery;
     }).toList();
   }
@@ -79,7 +65,7 @@ class _HomeScreenState extends State<HomeScreen> {
               return Padding(
                 padding: const EdgeInsets.only(bottom: 12),
                 child: Material(
-                  color: AppColors.accent,
+                  color: AppColors.accentDark,
                   borderRadius: BorderRadius.circular(12),
                   child: InkWell(
                     borderRadius: BorderRadius.circular(12),
@@ -196,17 +182,6 @@ class _HomeScreenState extends State<HomeScreen> {
           const Icon(Icons.apartment_outlined, size: 48, color: AppColors.muted),
           const SizedBox(height: 8),
           Text(tx.noEstablishments, style: const TextStyle(color: AppColors.muted)),
-          if (kDebugMode) ...[
-            const SizedBox(height: 16),
-            SizedBox(
-              width: 260,
-              child: QButton(
-                label: tx.seedDemo,
-                loading: _seeding,
-                onPressed: _seed,
-              ),
-            ),
-          ],
         ],
       ),
     );
@@ -272,11 +247,13 @@ class _EstablishmentCardState extends State<_EstablishmentCard> {
       onTap: widget.onTap,
       child: Row(
         children: [
-          Container(
-            height: 44,
-            width: 44,
-            decoration: BoxDecoration(color: AppColors.primaryLight, borderRadius: BorderRadius.circular(12)),
-            child: Icon(_categoryIcon(e.categorie), color: AppColors.primary),
+          ExcludeSemantics(
+            child: Container(
+              height: 44,
+              width: 44,
+              decoration: BoxDecoration(color: AppColors.primaryLight, borderRadius: BorderRadius.circular(12)),
+              child: Icon(_categoryIcon(e.categorie), color: AppColors.primary),
+            ),
           ),
           const SizedBox(width: 12),
           Expanded(
@@ -285,28 +262,38 @@ class _EstablishmentCardState extends State<_EstablishmentCard> {
               children: [
                 Text(e.nom, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
                 const SizedBox(height: 2),
-                Text(
-                  [e.ouvert ? tx.open : tx.closed, if (e.adresse.isNotEmpty) e.adresse].join(' · '),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(color: AppColors.muted, fontSize: 12),
-                ),
-                if (e.ouvert)
-                  StreamBuilder<List<ServiceStatus>>(
-                    stream: _services,
-                    builder: (context, snap) {
-                      if (!snap.hasData) return const SizedBox.shrink();
-                      final (open, total) = ServiceStatus.compterOuverts(snap.data!);
-                      return Text(
-                        open == 0 ? tx.noServiceOpen : tx.servicesOpen(open, total),
-                        style: TextStyle(
-                          color: open == 0 ? AppColors.danger : AppColors.success,
-                          fontSize: 12,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      );
-                    },
+                if (e.adresse.isNotEmpty)
+                  Text(
+                    e.adresse,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(color: AppColors.muted, fontSize: 12),
                   ),
+                // Ouvert si au moins un service est ouvert (un guichet ouvert le traite).
+                StreamBuilder<List<ServiceStatus>>(
+                  stream: _services,
+                  builder: (context, snap) {
+                    if (!snap.hasData) return const SizedBox.shrink();
+                    final (open, total) = ServiceStatus.compterOuverts(snap.data!);
+                    return Row(
+                      children: [
+                        Icon(open == 0 ? Icons.cancel : Icons.check_circle,
+                            size: 14, color: open == 0 ? AppColors.danger : AppColors.successDark),
+                        const SizedBox(width: 4),
+                        Expanded(
+                          child: Text(
+                            open == 0 ? '${tx.closed} · ${tx.noServiceOpen}' : '${tx.open} · ${tx.servicesOpen(open, total)}',
+                            style: TextStyle(
+                              color: open == 0 ? AppColors.danger : AppColors.successDark,
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ),
+                      ],
+                    );
+                  },
+                ),
               ],
             ),
           ),

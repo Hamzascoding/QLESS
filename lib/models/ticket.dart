@@ -1,5 +1,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 
+import '../core/firestore_read.dart';
+
 /// Statuts possibles d'un ticket. Le système du guichet les fera évoluer.
 class TicketStatus {
   static const enAttente = 'en_attente';
@@ -61,18 +63,19 @@ class Ticket {
     final m = d.data() ?? {};
     return Ticket(
       id: d.id,
-      numero: (m['numero'] as num?)?.toInt() ?? 0,
-      prefixe: (m['prefixe'] ?? 'T') as String,
-      utilisateur: (m['utilisateur'] ?? '') as String,
-      etablissementId: (m['etablissementId'] ?? '') as String,
-      etablissementNom: (m['etablissementNom'] ?? '') as String,
-      serviceId: (m['serviceId'] ?? '') as String,
-      serviceNom: (m['serviceNom'] ?? '') as String,
-      statut: (m['statut'] ?? TicketStatus.enAttente) as String,
-      positionInitiale: (m['positionInitiale'] as num?)?.toInt() ?? 0,
-      heureCreation: (m['heureCreation'] as Timestamp?)?.toDate(),
-      guichetId: m['guichetId'] as String?,
-      guichetNom: m['guichetNom'] as String?,
+      numero: lireEntier(m['numero']),
+      prefixe: lireTexte(m['prefixe'], 'T'),
+      utilisateur: lireTexte(m['utilisateur']),
+      etablissementId: lireTexte(m['etablissementId']),
+      etablissementNom: lireTexte(m['etablissementNom']),
+      serviceId: lireTexte(m['serviceId']),
+      serviceNom: lireTexte(m['serviceNom']),
+      // Statut absent ou illisible : traité comme terminé (jamais compté comme ticket actif).
+      statut: lireTexte(m['statut'], TicketStatus.termine),
+      positionInitiale: lireEntier(m['positionInitiale']),
+      heureCreation: lireDate(m['heureCreation']),
+      guichetId: lireTexteOuNull(m['guichetId']),
+      guichetNom: lireTexteOuNull(m['guichetNom']),
     );
   }
 }

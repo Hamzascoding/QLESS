@@ -175,7 +175,7 @@ class _Alert extends StatelessWidget {
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
       padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(color: AppColors.accent, borderRadius: BorderRadius.circular(14)),
+      decoration: BoxDecoration(color: AppColors.accentDark, borderRadius: BorderRadius.circular(14)),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [

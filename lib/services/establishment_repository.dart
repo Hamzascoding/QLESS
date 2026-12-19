@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 
+import '../core/firestore_read.dart';
 import '../models/establishment.dart';
 
 /// Lecture des établissements, des services et de l'état des files.
@@ -27,7 +28,7 @@ class EstablishmentRepository {
     // Préfixes calculés sur TOUS les services (actifs ou non) : ils ne changent pas
     // quand un service est désactivé.
     final prefixes = ServiceStatus.prefixes(
-      {for (final d in all) d.id: (d.data()['nom'] ?? '') as String},
+      {for (final d in all) d.id: lireTexte(d.data()['nom'])},
       {
         for (final d in all)
           if (d.data()['prefixe'] is String) d.id: d.data()['prefixe'] as String,
@@ -49,12 +50,12 @@ class EstablishmentRepository {
         final q = queues![s.id] ?? {};
         return ServiceStatus(
           id: s.id,
-          nom: (data['nom'] ?? '') as String,
-          tempsMoyen: (data['tempsMoyen'] as num?)?.toInt() ?? 5,
-          ticketEnCours: (q['ticketEnCours'] as num?)?.toInt() ?? 0,
-          dernierNumero: (q['dernierNumero'] as num?)?.toInt() ?? 0,
+          nom: lireTexte(data['nom']),
+          tempsMoyen: lireEntier(data['tempsMoyen'], 5),
+          ticketEnCours: lireEntier(q['ticketEnCours']),
+          dernierNumero: lireEntier(q['dernierNumero']),
           prefixe: prefixes[s.id] ?? 'T',
-          enFile: (q['attente'] as List?)?.length ?? 0,
+          enFile: lireEntiers(q['attente']).length,
           ouverte: q['etat'] != 'fermee' &&
               (servisParGuichetOuvert?.contains(s.id) ?? true),
         );
@@ -89,6 +90,6 @@ class EstablishmentRepository {
   static Set<String> servicesOuverts(Iterable<Map<String, dynamic>> guichets) => {
         for (final g in guichets)
           if ((g['etat'] ?? 'ferme') != 'ferme')
-            ...((g['serviceIds'] as List?) ?? const []).whereType<String>(),
+            ...lireTextes(g['serviceIds']),
       };
 }

@@ -17,13 +17,13 @@ class StatusPill extends StatelessWidget {
       case TicketStatus.enService:
         return (t.statusInService, AppColors.primary);
       case TicketStatus.termine:
-        return (t.statusDone, AppColors.success);
+        return (t.statusDone, AppColors.successDark);
       case TicketStatus.annule:
         return (t.statusCancelled, AppColors.muted);
       case TicketStatus.absent:
         return (t.statusAbsent, AppColors.danger);
       default:
-        return (t.statusWaiting, AppColors.accent);
+        return (t.statusWaiting, AppColors.accentDark);
     }
   }
 

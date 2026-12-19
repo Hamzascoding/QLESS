@@ -68,8 +68,6 @@ abstract class AppText {
   String get errLoadEstablishments;
   String get noEstablishmentFound;
   String get noEstablishments;
-  String get seedDemo;
-  String error(Object e);
   String get open;
   String get closed;
 
@@ -86,7 +84,6 @@ abstract class AppText {
   String ticketHere(String label);
   String get seeMyTicket;
   String get takeTicket;
-  String get establishmentClosed;
   String get confirmTitle;
   String get estimatedWait;
   String get byCurrentQueue;
@@ -203,8 +200,6 @@ class _Fr extends AppText {
   @override String get errLoadEstablishments => 'Impossible de charger les établissements.';
   @override String get noEstablishmentFound => 'Aucun établissement trouvé.';
   @override String get noEstablishments => 'Aucun établissement pour le moment.';
-  @override String get seedDemo => 'Ajouter des données de démonstration';
-  @override String error(Object e) => 'Erreur : $e';
   @override String get open => 'Ouvert';
   @override String get closed => 'Fermé';
 
@@ -219,7 +214,6 @@ class _Fr extends AppText {
   @override String ticketHere(String label) => 'Vous avez un ticket ici : $label';
   @override String get seeMyTicket => 'Voir mon ticket';
   @override String get takeTicket => 'Prendre un ticket';
-  @override String get establishmentClosed => 'Cet établissement est fermé.';
   @override String get confirmTitle => 'Confirmer votre ticket';
   @override String get estimatedWait => 'Attente estimée';
   @override String get byCurrentQueue => 'Selon la file actuelle';
@@ -366,8 +360,6 @@ class _Ar extends AppText {
   @override String get errLoadEstablishments => 'تعذّر تحميل المؤسسات.';
   @override String get noEstablishmentFound => 'لم يتم العثور على أي مؤسسة.';
   @override String get noEstablishments => 'لا توجد مؤسسات حاليًا.';
-  @override String get seedDemo => 'إضافة بيانات تجريبية';
-  @override String error(Object e) => 'خطأ: $e';
   @override String get open => 'مفتوح';
   @override String get closed => 'مغلق';
 
@@ -388,7 +380,6 @@ class _Ar extends AppText {
   @override String ticketHere(String label) => 'لديك تذكرة هنا: $label';
   @override String get seeMyTicket => 'عرض تذكرتي';
   @override String get takeTicket => 'احصل على تذكرة';
-  @override String get establishmentClosed => 'هذه المؤسسة مغلقة.';
   @override String get confirmTitle => 'تأكيد تذكرتك';
   @override String get estimatedWait => 'مدة الانتظار المقدّرة';
   @override String get byCurrentQueue => 'حسب الطابور الحالي';
@@ -538,8 +529,6 @@ class _En extends AppText {
   @override String get errLoadEstablishments => 'Could not load establishments.';
   @override String get noEstablishmentFound => 'No establishment found.';
   @override String get noEstablishments => 'No establishments yet.';
-  @override String get seedDemo => 'Add demo data';
-  @override String error(Object e) => 'Error: $e';
   @override String get open => 'Open';
   @override String get closed => 'Closed';
 
@@ -554,7 +543,6 @@ class _En extends AppText {
   @override String ticketHere(String label) => 'You have a ticket here: $label';
   @override String get seeMyTicket => 'See my ticket';
   @override String get takeTicket => 'Take a ticket';
-  @override String get establishmentClosed => 'This establishment is closed.';
   @override String get confirmTitle => 'Confirm your ticket';
   @override String get estimatedWait => 'Estimated wait';
   @override String get byCurrentQueue => 'Based on the current queue';
