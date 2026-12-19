@@ -164,4 +164,16 @@ void main() {
       expect(e.itineraireUri.queryParameters['query'], 'Mairie de Tunis, Kasbah, Tunis');
     });
   });
+  group('numérotation du jour', () {
+    test('repart de 1 un nouveau jour quand la file est vide', () {
+      expect(TicketRepository.numerotationRepart(attente: [], actifs: [], jour: 20261218, today: 20261219), isTrue);
+    });
+    test('ne repart pas tant qu\'un ticket est actif (démo au guichet comprise)', () {
+      expect(TicketRepository.numerotationRepart(attente: [], actifs: ['demo'], jour: 20261218, today: 20261219), isFalse);
+      expect(TicketRepository.numerotationRepart(attente: [31], actifs: ['demo'], jour: 20261218, today: 20261219), isFalse);
+    });
+    test('ne repart pas le même jour', () {
+      expect(TicketRepository.numerotationRepart(attente: [], actifs: [], jour: 20261219, today: 20261219), isFalse);
+    });
+  });
 }

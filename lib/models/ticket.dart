@@ -30,6 +30,7 @@ class Ticket {
     this.heureCreation,
     this.guichetId,
     this.guichetNom,
+    this.demo = false,
   });
 
   final String id;
@@ -45,6 +46,7 @@ class Ticket {
   final DateTime? heureCreation;
   final String? guichetId; // guichet qui a appelé le ticket
   final String? guichetNom; // par exemple « Guichet 3 »
+  final bool demo; // ticket de démonstration (`demo: true`, posé depuis la console)
 
   /// Numéro affiché au citoyen, par exemple « E-043 ».
   String get label => '$prefixe-${numero.toString().padLeft(3, '0')}';
@@ -76,6 +78,7 @@ class Ticket {
       heureCreation: lireDate(m['heureCreation']),
       guichetId: lireTexteOuNull(m['guichetId']),
       guichetNom: lireTexteOuNull(m['guichetNom']),
+      demo: m['demo'] == true,
     );
   }
 }

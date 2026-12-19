@@ -155,6 +155,8 @@ service cloud.firestore {
       allow create: if signedIn()
         && request.resource.data.utilisateur == request.auth.uid
         && request.resource.data.statut == 'en_attente'
+        // `demo` (ticket de démonstration, jamais expiré) se pose uniquement depuis la console.
+        && !('demo' in request.resource.data)
         && request.resource.data.heureCreation == request.time
         && getAfter(/databases/$(database)/documents/establishments/$(request.resource.data.etablissementId)/queues/$(request.resource.data.serviceId)).data.dernierNumero
              == request.resource.data.numero;

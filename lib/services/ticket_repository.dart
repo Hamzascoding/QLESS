@@ -15,6 +15,17 @@ class TicketException implements Exception {
 }
 
 class TicketRepository {
+  /// La numérotation repart de 1 seulement un nouveau jour ET quand plus personne n'a de
+  /// ticket actif dans la file (ni en attente, ni au guichet, tickets de démonstration
+  /// compris) : un nouveau numéro ne peut donc jamais reprendre celui d'un ticket encore actif.
+  static bool numerotationRepart({
+    required List<int> attente,
+    required List<String> actifs,
+    required int jour,
+    required int today,
+  }) =>
+      attente.isEmpty && actifs.isEmpty && jour != today;
+
   final _db = FirebaseFirestore.instance;
 
   /// Crée un ticket dans une seule transaction :
@@ -45,8 +56,8 @@ class TicketRepository {
         throw TicketException('already-active');
       }
       final attente = _ints(data['attente']);
-      // Nouveau jour et file vide : la numérotation repart de 1.
-      final nouveauJour = attente.isEmpty && lireEntier(data['jour']) != today;
+      final nouveauJour = TicketRepository.numerotationRepart(
+          attente: attente, actifs: actifs, jour: lireEntier(data['jour']), today: today);
       final suivant = nouveauJour ? 1 : lireEntier(data['dernierNumero']) + 1;
       final positionInitiale = attente.length + 1;
 
