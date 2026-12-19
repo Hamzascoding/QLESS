@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../core/app_colors.dart';
 import '../core/l10n.dart';
 import '../services/profile_service.dart';
+import '../services/push_service.dart';
 import '../services/turn_notifier.dart';
 import 'home_screen.dart';
 import 'profile_screen.dart';
@@ -24,6 +25,7 @@ class _HomeShellState extends State<HomeShell> {
     super.initState();
     ProfileService().loadSettings(); // langue et notifications enregistrées
     TurnNotifier.instance.start(); // alertes « votre tour approche » / « c'est votre tour »
+    PushService.instance.start(); // jeton FCM : alertes même application fermée
   }
 
   @override
@@ -55,4 +57,4 @@ class _HomeShellState extends State<HomeShell> {
       ),
     );
   }
-}
+}

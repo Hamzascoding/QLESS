@@ -2,6 +2,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 
 import '../core/l10n.dart';
+import 'push_service.dart';
 
 /// Regroupe tout ce qui touche au compte du citoyen (Firebase Auth + profil Firestore).
 class AuthService {
@@ -38,5 +39,8 @@ class AuthService {
     });
   }
 
-  Future<void> signOut() => _auth.signOut();
-}
+  Future<void> signOut() async {
+    await PushService.instance.stop(); // avant la déconnexion : les règles exigent d'être connecté
+    await _auth.signOut();
+  }
+}

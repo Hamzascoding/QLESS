@@ -1,0 +1,16 @@
+{
+  "name": "qless-push-server",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Envoie les notifications push QLESS (FCM) en surveillant Firestore.",
+  "main": "index.js",
+  "type": "commonjs",
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "start": "node index.js",
+    "test": "node --test"
+  },
+  "dependencies": {
+    "firebase-admin": "^13.0.0"
+  }
+}

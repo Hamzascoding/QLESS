@@ -14,7 +14,8 @@ import 'ticket_repository.dart';
 /// - « Votre tour approche » quand 3 personnes ou moins sont devant lui ;
 /// - « C'est votre tour » quand un guichet appelle son ticket.
 /// Elles partent tant que l'application tourne (ouverte ou récemment en arrière-plan).
-/// Application fermée : aucune notification (il faudrait un serveur, voir Cloud Functions).
+/// Application fermée : le serveur push-server/ envoie les mêmes alertes par FCM (voir PushService).
+/// Le push et l'alerte locale ont le même tag Android (« ticketId:type ») : l'une remplace l'autre.
 class TurnNotifier {
   TurnNotifier._();
   static final instance = TurnNotifier._();
@@ -28,17 +29,26 @@ class TurnNotifier {
   final _tickets = <String, Ticket>{};
   final _sent = <String>{}; // « ticketId:type » déjà notifiés
 
-  static const _details = NotificationDetails(
-    android: AndroidNotificationDetails(
-      'qless_tour',
-      'Mon tour',
-      channelDescription: 'Alerte quand votre tour approche ou arrive',
-      importance: Importance.high,
-      priority: Priority.high,
-    ),
-    iOS: DarwinNotificationDetails(),
-    macOS: DarwinNotificationDetails(),
+  /// Canal Android partagé avec les push FCM (channelId « qless_tour » côté serveur).
+  static const _channel = AndroidNotificationChannel(
+    'qless_tour',
+    'Mon tour',
+    description: 'Alerte quand votre tour approche ou arrive',
+    importance: Importance.high,
   );
+
+  static NotificationDetails _details(String tag) => NotificationDetails(
+        android: AndroidNotificationDetails(
+          _channel.id,
+          _channel.name,
+          channelDescription: _channel.description,
+          importance: Importance.high,
+          priority: Priority.high,
+          tag: tag,
+        ),
+        iOS: const DarwinNotificationDetails(),
+        macOS: const DarwinNotificationDetails(),
+      );
 
   bool get _supported =>
       !kIsWeb &&
@@ -57,9 +67,11 @@ class TurnNotifier {
           macOS: DarwinInitializationSettings(),
         ),
       );
-      await _plugin
-          .resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>()
-          ?.requestNotificationsPermission();
+      final android =
+          _plugin.resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>();
+      await android?.requestNotificationsPermission();
+      // Créé dès le démarrage : un push reçu application fermée utilise ce canal.
+      await android?.createNotificationChannel(_channel);
       _ready = true;
     } catch (e) {
       debugPrint('Notifications indisponibles : $e');
@@ -130,11 +142,12 @@ class TurnNotifier {
     if (!_ready || !AppSettings.notifications.value || _sent.contains(key)) return;
     _sent.add(key);
     try {
+      // id 0 + tag : même identifiant Android qu'un push FCM du serveur pour ce ticket.
       await _plugin.show(
-        id: key.hashCode & 0x7fffffff,
+        id: 0,
         title: title,
         body: body,
-        notificationDetails: _details,
+        notificationDetails: _details(key),
       );
     } catch (e) {
       debugPrint('Notification non affichée : $e');

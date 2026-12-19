@@ -49,3 +49,9 @@ app.*.map.json
 
 # Journal de l'émulateur Firestore
 firestore-debug.log
+
+# Serveur push : dépendances et clé du compte de service (jamais dans Git)
+push-server/node_modules/
+service-account*.json
+*-firebase-adminsdk-*.json
+.env
