@@ -117,4 +117,38 @@ void main() {
       expect(s(true, 31).enCoursLabel, 'C-031');
     });
   });
+  group('Ticket actif pour un service', () {
+    test('trouve le ticket actif du service, ignore les autres', () {
+      final list = [
+        _ticket(numero: 1, statut: TicketStatus.termine),
+        _ticket(numero: 2, statut: TicketStatus.appele),
+      ];
+      expect(Ticket.actifPour(list, 'e1', 's1')?.numero, 2);
+      expect(Ticket.actifPour(list, 'e1', 's2'), isNull);
+      expect(Ticket.actifPour(list, 'e2', 's1'), isNull);
+      expect(Ticket.actifPour([_ticket(statut: TicketStatus.annule)], 'e1', 's1'), isNull);
+    });
+  });
+
+  group('Établissements par catégorie', () {
+    Establishment est(String nom, String cat) =>
+        Establishment(id: nom, nom: nom, categorie: cat, adresse: '', horaires: '', ouvert: true);
+
+    test('catégories connues d\'abord, puis les autres, puis sans catégorie', () {
+      final g = Establishment.parCategorie([
+        est('H1', 'Santé'),
+        est('X', ''),
+        est('B', 'Banque'),
+        est('M1', 'Mairie'),
+        est('H2', 'Santé'),
+        est('P1', 'Poste'),
+      ]);
+      expect(g.map((e) => e.$1).toList(), ['Mairie', 'Poste', 'Santé', 'Banque', '']);
+      expect(g[2].$2.map((e) => e.nom).toList(), ['H1', 'H2']);
+    });
+
+    test('liste vide : aucun groupe', () {
+      expect(Establishment.parCategorie([]), isEmpty);
+    });
+  });
 }

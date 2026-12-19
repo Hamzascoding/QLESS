@@ -49,6 +49,14 @@ class Ticket {
 
   bool get actif => TicketStatus.actifs.contains(statut);
 
+  /// Ticket actif (en attente, appelé ou en service) du citoyen pour ce service, ou null.
+  static Ticket? actifPour(Iterable<Ticket> tickets, String etablissementId, String serviceId) {
+    for (final t in tickets) {
+      if (t.actif && t.etablissementId == etablissementId && t.serviceId == serviceId) return t;
+    }
+    return null;
+  }
+
   factory Ticket.fromDoc(DocumentSnapshot<Map<String, dynamic>> d) {
     final m = d.data() ?? {};
     return Ticket(

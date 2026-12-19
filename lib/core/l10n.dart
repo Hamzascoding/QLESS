@@ -62,6 +62,8 @@ abstract class AppText {
   String activeTicket(String label, String service);
   String get searchHint;
   String get categoryAll;
+  /// Groupe des établissements sans catégorie.
+  String get categoryOther;
   String category(String value);
   String get errLoadEstablishments;
   String get noEstablishmentFound;
@@ -80,6 +82,9 @@ abstract class AppText {
   /// « 2/3 services ouverts » : services qu'au moins un guichet ouvert traite.
   String servicesOpen(int open, int total);
   String get noServiceOpen;
+  /// Le citoyen a déjà un ticket actif dans ce service.
+  String ticketHere(String label);
+  String get seeMyTicket;
   String get takeTicket;
   String get establishmentClosed;
   String get confirmTitle;
@@ -193,6 +198,7 @@ class _Fr extends AppText {
   @override String activeTicket(String label, String service) => 'Ticket $label · $service';
   @override String get searchHint => 'Rechercher un établissement';
   @override String get categoryAll => 'Tous';
+  @override String get categoryOther => 'Autres';
   @override String category(String value) => value;
   @override String get errLoadEstablishments => 'Impossible de charger les établissements.';
   @override String get noEstablishmentFound => 'Aucun établissement trouvé.';
@@ -210,6 +216,8 @@ class _Fr extends AppText {
   @override String servicesOpen(int open, int total) =>
       '$open/$total service${total > 1 ? 's' : ''} ouvert${open > 1 ? 's' : ''}';
   @override String get noServiceOpen => 'Aucun service ouvert';
+  @override String ticketHere(String label) => 'Vous avez un ticket ici : $label';
+  @override String get seeMyTicket => 'Voir mon ticket';
   @override String get takeTicket => 'Prendre un ticket';
   @override String get establishmentClosed => 'Cet établissement est fermé.';
   @override String get confirmTitle => 'Confirmer votre ticket';
@@ -347,6 +355,7 @@ class _Ar extends AppText {
   @override String activeTicket(String label, String service) => 'التذكرة $label · $service';
   @override String get searchHint => 'ابحث عن مؤسسة';
   @override String get categoryAll => 'الكل';
+  @override String get categoryOther => 'أخرى';
   @override
   String category(String value) => switch (value) {
         'Mairie' => 'البلدية',
@@ -376,6 +385,8 @@ class _Ar extends AppText {
   @override String get queueClosed => 'الطابور مغلق حاليًا';
   @override String servicesOpen(int open, int total) => 'الخدمات المفتوحة: $open/$total';
   @override String get noServiceOpen => 'لا توجد خدمة مفتوحة';
+  @override String ticketHere(String label) => 'لديك تذكرة هنا: $label';
+  @override String get seeMyTicket => 'عرض تذكرتي';
   @override String get takeTicket => 'احصل على تذكرة';
   @override String get establishmentClosed => 'هذه المؤسسة مغلقة.';
   @override String get confirmTitle => 'تأكيد تذكرتك';
@@ -516,6 +527,7 @@ class _En extends AppText {
   @override String activeTicket(String label, String service) => 'Ticket $label · $service';
   @override String get searchHint => 'Search for an establishment';
   @override String get categoryAll => 'All';
+  @override String get categoryOther => 'Other';
   @override
   String category(String value) => switch (value) {
         'Mairie' => 'Town hall',
@@ -539,6 +551,8 @@ class _En extends AppText {
   @override String servicesOpen(int open, int total) =>
       '$open/$total service${total == 1 ? '' : 's'} open';
   @override String get noServiceOpen => 'No service open';
+  @override String ticketHere(String label) => 'You have a ticket here: $label';
+  @override String get seeMyTicket => 'See my ticket';
   @override String get takeTicket => 'Take a ticket';
   @override String get establishmentClosed => 'This establishment is closed.';
   @override String get confirmTitle => 'Confirm your ticket';

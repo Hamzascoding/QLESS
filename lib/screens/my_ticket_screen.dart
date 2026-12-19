@@ -8,6 +8,37 @@ import '../models/ticket.dart';
 import '../models/ticket_view.dart';
 import '../services/ticket_repository.dart';
 
+/// Demande confirmation, puis annule le ticket (même logique partout).
+/// Renvoie true si le ticket a été annulé. Les erreurs sont affichées dans un SnackBar.
+Future<bool> confirmerAnnulation(BuildContext context, Ticket t) async {
+  final tx = AppText.of(context);
+  final messenger = ScaffoldMessenger.of(context);
+  final ok = await showDialog<bool>(
+    context: context,
+    builder: (dialogContext) => AlertDialog(
+      title: Text(tx.cancelTitle),
+      content: Text(tx.cancelBody(t.label)),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: Text(tx.no)),
+        TextButton(
+          onPressed: () => Navigator.pop(dialogContext, true),
+          child: Text(tx.yesCancel, style: const TextStyle(color: AppColors.danger)),
+        ),
+      ],
+    ),
+  );
+  if (ok != true) return false;
+  try {
+    await TicketRepository().cancelTicket(t.id);
+    return true;
+  } on TicketException catch (e) {
+    messenger.showSnackBar(SnackBar(content: Text(tx.ticketError(e.code))));
+  } catch (_) {
+    messenger.showSnackBar(SnackBar(content: Text(tx.noConnection)));
+  }
+  return false;
+}
+
 /// Suivi en direct d'un ticket : numéro, position, attente, progression.
 class MyTicketScreen extends StatefulWidget {
   const MyTicketScreen({super.key, required this.ticketId});
@@ -24,36 +55,9 @@ class _MyTicketScreenState extends State<MyTicketScreen> {
   bool _cancelling = false;
 
   Future<void> _cancel(Ticket t) async {
-    final tx = AppText.of(context);
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (_) => AlertDialog(
-        title: Text(tx.cancelTitle),
-        content: Text(tx.cancelBody(t.label)),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(context, false), child: Text(tx.no)),
-          TextButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: Text(tx.yesCancel, style: const TextStyle(color: AppColors.danger)),
-          ),
-        ],
-      ),
-    );
-    if (ok != true || !mounted) return;
-
     setState(() => _cancelling = true);
     try {
-      await _repo.cancelTicket(t.id);
-    } on TicketException catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tx.ticketError(e.code))));
-      }
-    } catch (_) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(tx.noConnection)),
-        );
-      }
+      await confirmerAnnulation(context, t);
     } finally {
       if (mounted) setState(() => _cancelling = false);
     }

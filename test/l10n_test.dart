@@ -28,6 +28,9 @@ void main() {
           t.signOut,
           t.closed,
           t.queueClosed,
+          t.seeMyTicket,
+          t.categoryOther,
+          t.ticketHere('C-041'),
         ]) {
           expect(s.trim(), isNotEmpty);
         }
