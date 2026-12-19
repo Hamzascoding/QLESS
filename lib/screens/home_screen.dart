@@ -215,6 +215,10 @@ class _EstablishmentCard extends StatefulWidget {
 }
 
 class _EstablishmentCardState extends State<_EstablishmentCard> {
+  // Services ouverts de l'établissement, en direct (même calcul que l'écran de l'établissement).
+  late final Stream<List<ServiceStatus>> _services =
+      EstablishmentRepository().serviceStatuses(widget.establishment.id);
+
   @override
   Widget build(BuildContext context) {
     final e = widget.establishment;
@@ -233,6 +237,22 @@ class _EstablishmentCardState extends State<_EstablishmentCard> {
                   '${e.ouvert ? tx.open : tx.closed} · ${tx.category(e.categorie)}',
                   style: const TextStyle(color: AppColors.muted, fontSize: 12),
                 ),
+                if (e.ouvert)
+                  StreamBuilder<List<ServiceStatus>>(
+                    stream: _services,
+                    builder: (context, snap) {
+                      if (!snap.hasData) return const SizedBox.shrink();
+                      final (open, total) = ServiceStatus.compterOuverts(snap.data!);
+                      return Text(
+                        open == 0 ? tx.noServiceOpen : tx.servicesOpen(open, total),
+                        style: TextStyle(
+                          color: open == 0 ? AppColors.danger : AppColors.success,
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      );
+                    },
+                  ),
               ],
             ),
           ),

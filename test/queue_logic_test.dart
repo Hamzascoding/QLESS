@@ -103,4 +103,18 @@ void main() {
     expect(ouverts, {'a', 'b'});
     expect(EstablishmentRepository.servicesOuverts([]), isEmpty);
   });
+  group('Services ouverts', () {
+    ServiceStatus s(bool ouverte, [int enCours = 0]) => ServiceStatus(
+        id: 'x', nom: 'X', tempsMoyen: 3, ticketEnCours: enCours, dernierNumero: 9, prefixe: 'C', ouverte: ouverte);
+
+    test('compte les services ouverts sur le total', () {
+      expect(ServiceStatus.compterOuverts([s(true), s(false), s(true)]), (2, 3));
+      expect(ServiceStatus.compterOuverts([]), (0, 0));
+    });
+
+    test('ticket en cours affiché seulement après un premier appel', () {
+      expect(s(true).enCoursLabel, isNull);
+      expect(s(true, 31).enCoursLabel, 'C-031');
+    });
+  });
 }

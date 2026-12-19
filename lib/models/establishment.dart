@@ -61,6 +61,14 @@ class ServiceStatus {
   /// La file accepte de nouveaux tickets.
   final bool ouverte;
 
+  /// Dernier ticket appelé, par exemple « C-031 », ou null si aucun.
+  String? get enCoursLabel =>
+      ticketEnCours <= 0 ? null : '$prefixe-${ticketEnCours.toString().padLeft(3, '0')}';
+
+  /// Résumé pour l'accueil : nombre de services ouverts sur le total.
+  static (int ouverts, int total) compterOuverts(List<ServiceStatus> services) =>
+      (services.where((s) => s.ouverte).length, services.length);
+
   /// Attente estimée en minutes pour un nouveau ticket.
   int get attente => estimerAttente(enFile, tempsMoyen);
 

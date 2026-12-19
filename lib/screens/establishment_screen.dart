@@ -21,6 +21,10 @@ class EstablishmentScreen extends StatefulWidget {
   State<EstablishmentScreen> createState() => _EstablishmentScreenState();
 }
 
+/// « 2/3 services ouverts », ou « Aucun service ouvert ».
+String _servicesSummary(AppText t, int open, int total) =>
+    open == 0 ? t.noServiceOpen : t.servicesOpen(open, total);
+
 class _EstablishmentScreenState extends State<EstablishmentScreen> {
   late final Stream<List<ServiceStatus>> _stream =
       EstablishmentRepository().serviceStatuses(widget.establishment.id);
@@ -74,7 +78,8 @@ class _EstablishmentScreenState extends State<EstablishmentScreen> {
               ),
               const SizedBox(height: 10),
               Text(
-                '${e.ouvert ? t.open : t.closed} · ${e.horaires} · ${e.adresse}',
+                '${e.ouvert ? t.open : t.closed} · ${_servicesSummary(t, services.where(isOpen).length, services.length)}'
+                ' · ${e.horaires} · ${e.adresse}',
                 style: const TextStyle(color: AppColors.muted, fontSize: 13),
               ),
               const SizedBox(height: 18),
@@ -99,8 +104,20 @@ class _EstablishmentScreenState extends State<EstablishmentScreen> {
                                   style: TextStyle(
                                       fontWeight: FontWeight.w700,
                                       color: isOpen(s) ? null : AppColors.muted)),
+                              // État explicite du service : ouvert (un guichet ouvert le traite) ou fermé.
                               Text(
-                                isOpen(s) ? t.peopleInQueue(s.enFile) : t.queueClosed,
+                                isOpen(s) ? t.open : t.queueClosed,
+                                style: TextStyle(
+                                  color: isOpen(s) ? AppColors.success : AppColors.danger,
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                              Text(
+                                [
+                                  t.peopleInQueue(s.enFile),
+                                  if (isOpen(s) && s.enCoursLabel != null) '${t.nowServing}: ${s.enCoursLabel}',
+                                ].join(' · '),
                                 style: const TextStyle(color: AppColors.muted, fontSize: 12),
                               ),
                             ],

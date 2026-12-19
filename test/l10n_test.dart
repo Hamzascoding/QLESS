@@ -87,4 +87,12 @@ void main() {
     expect(t.notifPeopleBefore(0), 'Vous êtes le prochain. Rendez-vous au guichet.');
     expect(t.notifPeopleBefore(2), 'Plus que 2 personnes avant vous.');
   });
+  test('services ouverts : texte dans chaque langue', () {
+    expect(AppText.forCode('fr').servicesOpen(2, 3), '2/3 services ouverts');
+    expect(AppText.forCode('fr').servicesOpen(1, 1), '1/1 service ouvert');
+    expect(AppText.forCode('en').servicesOpen(1, 2), '1/2 services open');
+    for (final code in ['fr', 'ar', 'en']) {
+      expect(AppText.forCode(code).noServiceOpen.trim(), isNotEmpty);
+    }
+  });
 }

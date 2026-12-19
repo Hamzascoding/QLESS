@@ -77,6 +77,9 @@ abstract class AppText {
   String get noService;
   String peopleInQueue(int n);
   String get queueClosed;
+  /// « 2/3 services ouverts » : services qu'au moins un guichet ouvert traite.
+  String servicesOpen(int open, int total);
+  String get noServiceOpen;
   String get takeTicket;
   String get establishmentClosed;
   String get confirmTitle;
@@ -204,6 +207,9 @@ class _Fr extends AppText {
   @override String get noService => 'Aucun service disponible.';
   @override String peopleInQueue(int n) => '$n personne${n > 1 ? 's' : ''} en file';
   @override String get queueClosed => 'File fermée pour le moment';
+  @override String servicesOpen(int open, int total) =>
+      '$open/$total service${total > 1 ? 's' : ''} ouvert${open > 1 ? 's' : ''}';
+  @override String get noServiceOpen => 'Aucun service ouvert';
   @override String get takeTicket => 'Prendre un ticket';
   @override String get establishmentClosed => 'Cet établissement est fermé.';
   @override String get confirmTitle => 'Confirmer votre ticket';
@@ -368,6 +374,8 @@ class _Ar extends AppText {
         _ => '$n شخصًا في الانتظار',
       };
   @override String get queueClosed => 'الطابور مغلق حاليًا';
+  @override String servicesOpen(int open, int total) => 'الخدمات المفتوحة: $open/$total';
+  @override String get noServiceOpen => 'لا توجد خدمة مفتوحة';
   @override String get takeTicket => 'احصل على تذكرة';
   @override String get establishmentClosed => 'هذه المؤسسة مغلقة.';
   @override String get confirmTitle => 'تأكيد تذكرتك';
@@ -528,6 +536,9 @@ class _En extends AppText {
   @override String get noService => 'No service available.';
   @override String peopleInQueue(int n) => '$n ${n == 1 ? 'person' : 'people'} in queue';
   @override String get queueClosed => 'Queue closed for now';
+  @override String servicesOpen(int open, int total) =>
+      '$open/$total service${total == 1 ? '' : 's'} open';
+  @override String get noServiceOpen => 'No service open';
   @override String get takeTicket => 'Take a ticket';
   @override String get establishmentClosed => 'This establishment is closed.';
   @override String get confirmTitle => 'Confirm your ticket';
