@@ -160,16 +160,25 @@ class _HomeScreenState extends State<HomeScreen> {
                     child: Text(tx.noEstablishmentFound, style: const TextStyle(color: AppColors.muted)),
                   );
                 }
-                return ListView.separated(
+                // Établissements regroupés par catégorie, chaque groupe sous un titre avec icône.
+                return ListView(
                   padding: const EdgeInsets.only(bottom: 16),
-                  itemCount: list.length,
-                  separatorBuilder: (_, _) => const SizedBox(height: 10),
-                  itemBuilder: (_, i) => _EstablishmentCard(
-                    establishment: list[i],
-                    onTap: () => Navigator.of(context).push(
-                      MaterialPageRoute(builder: (_) => EstablishmentScreen(establishment: list[i])),
-                    ),
-                  ),
+                  children: [
+                    for (final (categorie, items) in Establishment.parCategorie(list)) ...[
+                      _CategoryHeader(categorie: categorie, count: items.length),
+                      for (final e in items)
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 10),
+                          child: _EstablishmentCard(
+                            key: ValueKey(e.id),
+                            establishment: e,
+                            onTap: () => Navigator.of(context).push(
+                              MaterialPageRoute(builder: (_) => EstablishmentScreen(establishment: e)),
+                            ),
+                          ),
+                        ),
+                    ],
+                  ],
                 );
               },
             ),
@@ -204,8 +213,44 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 }
 
+/// Icône d'une catégorie d'établissement.
+IconData _categoryIcon(String categorie) => switch (categorie) {
+      'Mairie' => Icons.account_balance,
+      'Poste' => Icons.local_post_office,
+      'Santé' => Icons.local_hospital,
+      _ => Icons.apartment,
+    };
+
+/// Titre d'un groupe : icône, nom de la catégorie traduit, nombre d'établissements.
+class _CategoryHeader extends StatelessWidget {
+  const _CategoryHeader({required this.categorie, required this.count});
+
+  final String categorie;
+  final int count;
+
+  @override
+  Widget build(BuildContext context) {
+    final tx = AppText.of(context);
+    return Padding(
+      padding: const EdgeInsets.only(top: 6, bottom: 8),
+      child: Row(
+        children: [
+          Icon(_categoryIcon(categorie), size: 20, color: AppColors.primary),
+          const SizedBox(width: 8),
+          Text(
+            categorie.isEmpty ? tx.categoryOther : tx.category(categorie),
+            style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16, color: AppColors.ink),
+          ),
+          const SizedBox(width: 6),
+          Text('($count)', style: const TextStyle(color: AppColors.muted)),
+        ],
+      ),
+    );
+  }
+}
+
 class _EstablishmentCard extends StatefulWidget {
-  const _EstablishmentCard({required this.establishment, required this.onTap});
+  const _EstablishmentCard({super.key, required this.establishment, required this.onTap});
 
   final Establishment establishment;
   final VoidCallback onTap;
@@ -227,6 +272,13 @@ class _EstablishmentCardState extends State<_EstablishmentCard> {
       onTap: widget.onTap,
       child: Row(
         children: [
+          Container(
+            height: 44,
+            width: 44,
+            decoration: BoxDecoration(color: AppColors.primaryLight, borderRadius: BorderRadius.circular(12)),
+            child: Icon(_categoryIcon(e.categorie), color: AppColors.primary),
+          ),
+          const SizedBox(width: 12),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -234,7 +286,9 @@ class _EstablishmentCardState extends State<_EstablishmentCard> {
                 Text(e.nom, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
                 const SizedBox(height: 2),
                 Text(
-                  '${e.ouvert ? tx.open : tx.closed} · ${tx.category(e.categorie)}',
+                  [e.ouvert ? tx.open : tx.closed, if (e.adresse.isNotEmpty) e.adresse].join(' · '),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                   style: const TextStyle(color: AppColors.muted, fontSize: 12),
                 ),
                 if (e.ouvert)

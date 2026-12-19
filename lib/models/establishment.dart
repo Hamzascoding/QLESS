@@ -20,6 +20,30 @@ class Establishment {
   final String horaires;
   final bool ouvert;
 
+  /// Ordre d'affichage des catégories connues ; les autres suivent par ordre alphabétique,
+  /// et les établissements sans catégorie viennent en dernier (groupe « Autres », clé '').
+  static const ordreCategories = ['Mairie', 'Poste', 'Santé'];
+
+  /// Établissements regroupés par catégorie (champ `categorie`), dans l'ordre d'affichage.
+  /// L'ordre des établissements dans chaque groupe est conservé.
+  static List<(String, List<Establishment>)> parCategorie(Iterable<Establishment> list) {
+    final groupes = <String, List<Establishment>>{};
+    for (final e in list) {
+      (groupes[e.categorie.trim()] ??= []).add(e);
+    }
+    int rang(String c) {
+      if (c.isEmpty) return ordreCategories.length + 1;
+      final i = ordreCategories.indexOf(c);
+      return i < 0 ? ordreCategories.length : i;
+    }
+    final cles = groupes.keys.toList()
+      ..sort((a, b) {
+        final r = rang(a).compareTo(rang(b));
+        return r != 0 ? r : a.compareTo(b);
+      });
+    return [for (final c in cles) (c, groupes[c]!)];
+  }
+
   factory Establishment.fromDoc(DocumentSnapshot<Map<String, dynamic>> d) {
     final m = d.data() ?? {};
     return Establishment(
