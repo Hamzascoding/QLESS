@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 
@@ -37,6 +39,8 @@ class AuthService {
       'notifications': true,
       'creeLe': FieldValue.serverTimestamp(),
     });
+    // L'accueil s'ouvre avant la création du profil : le jeton push n'a pas pu y être enregistré.
+    unawaited(PushService.instance.start());
   }
 
   Future<void> signOut() async {

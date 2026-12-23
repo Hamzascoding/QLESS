@@ -26,6 +26,7 @@ class _HomeScreenState extends State<HomeScreen> {
   final _repo = EstablishmentRepository();
   late final Stream<List<Establishment>> _stream = _repo.establishments();
   late final Stream<List<Ticket>> _tickets = TicketRepository().myTickets();
+  final Stream<User?> _user = FirebaseAuth.instance.userChanges();
 
   String _query = '';
   String _category = '';
@@ -45,16 +46,20 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   Widget build(BuildContext context) {
     final tx = AppText.of(context);
-    final fullName = FirebaseAuth.instance.currentUser?.displayName ?? '';
-    final firstName = fullName.trim().isEmpty ? tx.defaultName : fullName.trim().split(' ').first;
-
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(tx.hello(firstName),
-              style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w800, color: AppColors.ink)),
+          // Suivi en direct : à l'inscription, le nom est enregistré juste après l'ouverture de l'accueil.
+          StreamBuilder<User?>(
+            stream: _user,
+            builder: (context, _) {
+              final fullName = (FirebaseAuth.instance.currentUser?.displayName ?? '').trim();
+              return Text(tx.hello(fullName.isEmpty ? tx.defaultName : fullName.split(' ').first),
+                  style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w800, color: AppColors.ink));
+            },
+          ),
           const SizedBox(height: 14),
           StreamBuilder<List<Ticket>>(
             stream: _tickets,
