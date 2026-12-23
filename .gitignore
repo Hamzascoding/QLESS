@@ -55,3 +55,9 @@ push-server/node_modules/
 service-account*.json
 *-firebase-adminsdk-*.json
 .env
+
+# Outils locaux des assistants de code (pas du code de l'application)
+/agent/
+/.agents/
+/.claude/
+/skills-lock.json
