@@ -2,7 +2,7 @@
     <!-- Firestore et tuiles de la carte (OpenStreetMap) : nécessaire aussi en version release. -->
     <uses-permission android:name="android.permission.INTERNET"/>
     <application
-        android:label="qless"
+        android:label="QLESS"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
         <activity
