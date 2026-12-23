@@ -61,3 +61,6 @@ service-account*.json
 /.agents/
 /.claude/
 /skills-lock.json
+
+# Kotlin (sessions du compilateur)
+/android/.kotlin/
